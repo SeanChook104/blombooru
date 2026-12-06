@@ -294,12 +294,35 @@ location='desktop') %}
 {% endmacro %}
 
 {# Sidebar Container #}
-{% macro sidebar_start() %}
-<div class="xl:col-span-1 lg:col-span-1">
+{% macro sidebar_start(id='') %}
+<div {% if id %}id="{{ id }}"{% endif %} class="xl:col-span-1 lg:col-span-1">
     <div class="surface p-3 border top-4">
         {% endmacro %}
 
         {% macro sidebar_end() %}
+    </div>
+</div>
+{% endmacro %}
+
+{# Media layout preference, shared by desktop and mobile controls. #}
+{% macro gallery_layout_selector(location='desktop') %}
+{% set suffix = '-mobile' if location == 'mobile' else '' %}
+<div class="{{ 'surface p-3 mb-4 border block lg:hidden' if location == 'mobile' else 'hidden lg:block mb-4' }}">
+    <label for="gallery-layout{{ suffix }}" class="text-sm font-bold mb-2 block">{{ t('gallery.layout') }}</label>
+    <select id="gallery-layout{{ suffix }}" class="js-gallery-layout-select w-full bg border text-xs px-2 py-1">
+        <option value="fixed">{{ t('gallery.layout_fixed') }}</option>
+        <option value="justified">{{ t('gallery.layout_justified') }}</option>
+    </select>
+</div>
+{% endmacro %}
+
+{% macro gallery_view_toolbar() %}
+<div class="gallery-view-toolbar">
+    <button type="button" class="gallery-sidebar-toggle bg border text-xs px-2 py-1" aria-controls="gallery-sidebar" aria-expanded="true">{{ t('gallery.hide_sidebar') }}</button>
+    <div class="gallery-zoom-control">
+        <label for="gallery-zoom">{{ t('gallery.zoom') }}</label>
+        <input id="gallery-zoom" class="gallery-zoom" type="range" min="50" max="200" step="10" value="100">
+        <output for="gallery-zoom">100%</output>
     </div>
 </div>
 {% endmacro %}

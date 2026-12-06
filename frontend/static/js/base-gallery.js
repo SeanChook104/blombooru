@@ -1,6 +1,7 @@
 const GALLERY_SELECTED_STORAGE_KEY = 'gallerySelectedIds';
 const GALLERY_AUTO_PAGING_STORAGE_KEY = 'galleryAutoPaging';
 const GALLERY_COLUMNS_STORAGE_KEY = 'galleryColumns';
+const GALLERY_LAYOUT_STORAGE_KEY = 'galleryLayout';
 
 // Grids whose column count the sidebar selector controls.
 const GALLERY_COLUMN_GRID_SELECTORS = [
@@ -109,6 +110,8 @@ class BaseGallery {
         this.loadPersistedSelection();
         this.setupAutoPaging();
         this.setupColumnSelector();
+        this.setupLayoutSelector();
+        this.setupGalleryControls();
     }
 
     // ==================== Selection persistence (gallery list) ====================
@@ -220,6 +223,139 @@ class BaseGallery {
         }
     }
 
+    // ==================== Gallery layout ====================
+
+    setupGalleryControls() {
+        const toolbar = document.querySelector('.gallery-view-toolbar');
+        if (!toolbar) return;
+        const zoom = toolbar.querySelector('.gallery-zoom');
+        const output = toolbar.querySelector('output');
+        const storedZoom = Number(localStorage.getItem('galleryZoom'));
+        this.galleryZoom = Number.isFinite(storedZoom) && storedZoom >= 50 && storedZoom <= 200
+            ? storedZoom : 100;
+        const applyZoom = () => {
+            zoom.value = this.galleryZoom;
+            output.value = `${this.galleryZoom}%`;
+            this.applyColumnPreference();
+            this.applyGalleryLayout();
+        };
+        zoom.addEventListener('input', () => {
+            this.galleryZoom = Number(zoom.value);
+            localStorage.setItem('galleryZoom', String(this.galleryZoom));
+            applyZoom();
+        });
+        applyZoom();
+
+        const toggle = toolbar.querySelector('.gallery-sidebar-toggle');
+        const layout = document.querySelector('.gallery-page-layout');
+        const sidebar = document.getElementById('gallery-sidebar');
+        let hidden = localStorage.getItem('gallerySidebarHidden') === 'true';
+        const applySidebar = () => {
+            layout.classList.toggle('gallery-sidebar-hidden', hidden);
+            sidebar.hidden = hidden;
+            toggle.setAttribute('aria-expanded', String(!hidden));
+            toggle.textContent = window.i18n.t(hidden ? 'gallery.show_sidebar' : 'gallery.hide_sidebar');
+        };
+        toggle.addEventListener('click', () => {
+            hidden = !hidden;
+            localStorage.setItem('gallerySidebarHidden', String(hidden));
+            applySidebar();
+        });
+        applySidebar();
+    }
+
+    setupLayoutSelector() {
+        const grid = this.elements.grid;
+        if (!grid || !grid.matches('#gallery-grid, #album-contents')) return;
+
+        const selects = document.querySelectorAll('.js-gallery-layout-select');
+        this.galleryLayout = localStorage.getItem(GALLERY_LAYOUT_STORAGE_KEY) === 'justified'
+            ? 'justified' : 'fixed';
+        selects.forEach(select => {
+            select.value = this.galleryLayout;
+            select.addEventListener('change', () => {
+                this.galleryLayout = select.value;
+                localStorage.setItem(GALLERY_LAYOUT_STORAGE_KEY, this.galleryLayout);
+                selects.forEach(other => { other.value = this.galleryLayout; });
+                this.applyGalleryLayout();
+            });
+        });
+
+        // Observe container width (including sidebar changes) and appended/removed
+        // items. Keep cards in place so selection, links and tooltips survive.
+        let lastWidth = 0;
+        this.galleryResizeObserver = new ResizeObserver(entries => {
+            const width = entries[0].contentRect.width;
+            if (width !== lastWidth) {
+                lastWidth = width;
+                this.scheduleGalleryLayout();
+            }
+        });
+        this.galleryResizeObserver.observe(grid);
+        this.galleryMutationObserver = new MutationObserver(() => this.scheduleGalleryLayout());
+        this.galleryMutationObserver.observe(grid, { childList: true });
+        this.applyGalleryLayout();
+    }
+
+    scheduleGalleryLayout() {
+        if (this.galleryLayout !== 'justified' || this.galleryLayoutFrame) return;
+        this.galleryLayoutFrame = requestAnimationFrame(() => {
+            this.galleryLayoutFrame = null;
+            this.applyGalleryLayout();
+        });
+    }
+
+    applyGalleryLayout() {
+        const grid = this.elements.grid;
+        const justified = this.galleryLayout === 'justified';
+        grid.classList.toggle('gallery-justified', justified);
+        if (!justified) {
+            grid.querySelectorAll('.gallery-item').forEach(item => {
+                item.style.removeProperty('width');
+                item.style.removeProperty('height');
+            });
+            return;
+        }
+
+        const width = grid.clientWidth;
+        if (!width) return; // Hidden album containers are laid out when revealed.
+        const gap = 2;
+        const targetHeight = Math.min(240, Math.max(120, width / 4)) * (this.galleryZoom || 100) / 100;
+        let row = [];
+        let ratioSum = 0;
+        const flush = (lastRow = false) => {
+            if (!row.length) return;
+            const available = Math.max(1, width - gap * (row.length - 1));
+            const height = lastRow ? Math.min(targetHeight, available / ratioSum) : available / ratioSum;
+            row.forEach(({ item, ratio }) => {
+                // Round down to avoid a subpixel overflow wrapping the last card.
+                item.style.width = `${Math.floor(height * ratio * 1000) / 1000}px`;
+                item.style.height = `${height}px`;
+            });
+            row = [];
+            ratioSum = 0;
+        };
+
+        Array.from(grid.children).forEach(item => {
+            if (!item.classList.contains('gallery-item')) {
+                flush(true); // Page headings and empty/error states occupy a full row.
+                return;
+            }
+            const ratio = Number(item.dataset.aspectRatio) || 1;
+            // Choose the row size whose height is closest to our target.
+            if (row.length && ratioSum * targetHeight + gap * (row.length - 1) < width &&
+                (ratioSum + ratio) * targetHeight + gap * row.length >= width) {
+                const before = (width - gap * (row.length - 1)) / ratioSum;
+                const after = (width - gap * row.length) / (ratioSum + ratio);
+                if (Math.abs(before - targetHeight) < Math.abs(after - targetHeight)) flush();
+            }
+            row.push({ item, ratio });
+            ratioSum += ratio;
+            if (ratioSum * targetHeight + gap * (row.length - 1) >= width) flush();
+        });
+        flush(true);
+    }
+
     // ==================== Column count ====================
 
     /**
@@ -249,11 +385,15 @@ class BaseGallery {
 
         GALLERY_COLUMN_GRID_SELECTORS.forEach(selector => {
             document.querySelectorAll(selector).forEach(grid => {
-                if (columns === null) {
+                const zoom = (this.galleryZoom || 100) / 100;
+                const mediaGrid = grid.matches('#gallery-grid, #album-contents');
+                const zoomColumns = mediaGrid && zoom !== 1
+                    ? Math.max(1, Math.round((columns || this.naturalColumnCount()) / zoom)) : columns;
+                if (zoomColumns === null) {
                     // Hand control back to the responsive Tailwind classes.
                     grid.style.removeProperty('grid-template-columns');
                 } else {
-                    grid.style.gridTemplateColumns = `repeat(${columns}, minmax(0, 1fr))`;
+                    grid.style.gridTemplateColumns = `repeat(${zoomColumns}, minmax(0, 1fr))`;
                 }
             });
         });
@@ -1411,6 +1551,9 @@ class BaseGallery {
         if (media.has_children) item.classList.add('parent-item');
         item.dataset.id = media.id;
         item.dataset.rating = media.rating;
+        const hasDimensions = Number.isFinite(media.width) && media.width > 0 &&
+            Number.isFinite(media.height) && media.height > 0;
+        item.dataset.aspectRatio = hasDimensions ? media.width / media.height : 1;
 
         // Hidden checkbox
         let checkbox = null;
@@ -1475,6 +1618,10 @@ class BaseGallery {
         };
 
         img.onload = () => {
+            if (!hasDimensions && img.naturalWidth > 0 && img.naturalHeight > 0) {
+                item.dataset.aspectRatio = img.naturalWidth / img.naturalHeight;
+                this.scheduleGalleryLayout();
+            }
             if (img.decode) {
                 img.decode().then(markLoaded).catch(markLoaded);
             } else {

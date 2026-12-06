@@ -1035,3 +1035,80 @@ span.checked:hover {
     pointer-events: none;
     border: 3px dashed var(--primary-color);
 }
+
+/* Justified media rows keep each image's original proportions. */
+.gallery-justified {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 2px;
+}
+
+.gallery-justified > .gallery-item {
+    flex: 0 0 auto;
+    min-width: 0;
+    max-width: 100%;
+    aspect-ratio: auto;
+}
+
+.gallery-justified > .gallery-item a {
+    aspect-ratio: auto;
+}
+
+/* Loaded thumbnails must fill their ratio-sized tile, even above native size. */
+.gallery-justified > .gallery-item a img,
+.gallery-justified > .gallery-item a img.loaded {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.gallery-justified > :not(.gallery-item) {
+    flex: 0 0 100%;
+    min-width: 0;
+}
+
+.gallery-page-main {
+    min-width: 0;
+}
+
+.gallery-page-layout.gallery-sidebar-hidden {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.gallery-sidebar-hidden > .gallery-page-main {
+    grid-column: 1 / -1;
+}
+
+#gallery-sidebar[hidden] {
+    display: none;
+}
+
+.gallery-view-toolbar,
+.gallery-zoom-control {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.gallery-view-toolbar {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    margin-bottom: 1rem;
+}
+
+.gallery-zoom-control {
+    margin-left: auto;
+    font-size: 0.75rem;
+}
+
+.gallery-zoom {
+    width: clamp(90px, 18vw, 200px);
+    accent-color: var(--primary-color);
+}
+
+.gallery-zoom-control output {
+    min-width: 4ch;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}

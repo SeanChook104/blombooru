@@ -491,7 +491,7 @@
             "total_tags": "标签总数",
             "create_tag": "",
             "tag_equivalents_title": "标签等价",
-            "tag_equivalents_hint": "将不同写法关联到一个规范标签。搜索任一等价名会包含所有变体标签的帖子。",
+            "tag_equivalents_hint": "将其他名称关联到规范标签。如果某个名称已经是标签，保存时会将该标签的帖子改用规范标签，并将旧标签替换为别名。",
             "canonical_tag_placeholder": "搜索规范标签…",
             "canonical_tag": "规范标签",
             "equivalent_names": "等价名称（别名）",

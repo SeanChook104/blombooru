@@ -491,7 +491,7 @@
             "total_tags": "Totalt antal taggar",
             "create_tag": "Skapa Tagg",
             "tag_equivalents_title": "Taggekvivalenter",
-            "tag_equivalents_hint": "Koppla alternativa stavningar till en kanonisk tagg. Sökning på någon ekvivalent inkluderar inlägg med alla varianter.",
+            "tag_equivalents_hint": "Koppla alternativa namn till en huvudtagg. Om ett alternativt namn redan är en tagg flyttas dess inlägg till huvudtaggen när du sparar, och den gamla taggen blir ett alias.",
             "canonical_tag_placeholder": "Sök kanonisk tagg…",
             "canonical_tag": "Kanonisk tagg",
             "equivalent_names": "Ekvivalenta namn (alias)",

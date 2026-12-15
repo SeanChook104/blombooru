@@ -1,6 +1,7 @@
 class AdminContent {
     constructor(adminPanel) {
         this.app = adminPanel;
+        this.tagEquivalents = new ForkTagTools(this);
         this.isScanning = false;
         this.scanAbortController = null;
         this._scanOriginalText = null;

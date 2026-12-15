@@ -484,6 +484,7 @@ Object.assign(AdminContent.prototype, {
                         <div class="flex items-center gap-2 ml-auto">
                             <span class="text-xs text-secondary uppercase">${tag.category}</span>
                             ${ratingBadgeHtml}
+                            ${this.tagEquivalents.mergeOption(tag.id)}
                         </div>
                     </div>
                 </div>

@@ -432,6 +432,8 @@
         </form>
     </div>
 
+    {% include 'admin/fork_tags.html' %}
+
     <!-- Tags Maintenance -->
     <div id="tags-maintenance-section" class="mb-4">
         <h3 class="text-sm font-bold mb-3">{{ t('admin.tags_management.maintenance.title') }}</h3>
@@ -1097,5 +1099,3 @@
         </button>
     </form>
 </div>
-
-{% include 'admin/fork_tags.html' %}

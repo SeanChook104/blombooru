@@ -491,7 +491,7 @@
             "total_tags": "Total Tags",
             "create_tag": "Create Tag",
             "tag_equivalents_title": "Tag equivalents",
-            "tag_equivalents_hint": "Link alternate spellings to one canonical tag. Gallery search for any equivalent will include posts tagged with any variant.",
+            "tag_equivalents_hint": "Link alternate names to a canonical tag. If an alternate name is already a tag, saving moves its posts to the canonical tag and replaces the old tag with an alias.",
             "canonical_tag_placeholder": "Search canonical tag…",
             "canonical_tag": "Canonical tag",
             "equivalent_names": "Equivalent names (aliases)",

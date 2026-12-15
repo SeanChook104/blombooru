@@ -1,9 +1,15 @@
 class ForkTagTools {
-    constructor() {
+    constructor(content) {
+        this.content = content;
         this.equivalentCanonicalTag = null;
         this.mergeSelectedTagIds = new Set();
         this.setupTagEquivalents();
-        document.getElementById("fork-tag-search-btn").addEventListener("click", () => this.searchTags());
+        document.getElementById('tag-search-results')?.addEventListener('change', (event) => {
+            const checkbox = event.target;
+            if (checkbox.matches('.merge-tag-checkbox')) {
+                this.toggleMergeTag(Number(checkbox.dataset.tagId), checkbox.checked);
+            }
+        });
     }
     setupTagEquivalents() {
         const searchBtn = document.getElementById('equivalent-canonical-search-btn');
@@ -32,8 +38,8 @@ class ForkTagTools {
             }
             resultsDiv.innerHTML = tags.map(tag => `
                 <button type="button" class="equivalent-canonical-pick w-full text-left bg p-2 border-b text-xs hover:border-primary"
-                    data-tag-id="${tag.id}" data-tag-name="${this.escapeHtml(tag.name)}">
-                    <span class="tag ${this.escapeHtml(tag.category)}">${this.escapeHtml(tag.name)}</span>
+                    data-tag-id="${tag.id}" data-tag-name="${escapeHtml(tag.name)}">
+                    <span class="tag ${escapeHtml(tag.category)}">${escapeHtml(tag.name)}</span>
                     <span class="text-secondary ml-2">(${tag.post_count})</span>
                 </button>
             `).join('');
@@ -44,7 +50,7 @@ class ForkTagTools {
                 });
             });
         } catch (e) {
-            resultsDiv.innerHTML = `<p class="text-xs text-danger p-2">${this.escapeHtml(e.message)}</p>`;
+            resultsDiv.innerHTML = `<p class="text-xs text-danger p-2">${escapeHtml(e.message)}</p>`;
         }
     }
     async selectCanonicalForEquivalents(tagId) {
@@ -56,6 +62,7 @@ class ForkTagTools {
             this.renderMergeTagSelection();
             document.getElementById('equivalent-aliases-save-btn')?.removeAttribute('disabled');
             document.getElementById('merge-tags-btn')?.removeAttribute('disabled');
+            await this.content.searchTags();
         } catch (e) {
             app.showNotification(e.message, 'error');
         }
@@ -112,8 +119,10 @@ class ForkTagTools {
             app.showNotification(msg, 'success');
             if (merged.length > 0) {
                 await this.selectCanonicalForEquivalents(tag.id);
+                await this.content.loadTagStats();
+            } else {
+                await this.content.refreshTagViews();
             }
-            await this.loadTagStats();
         } catch (e) {
             if (statusEl) {
                 statusEl.classList.remove('hidden');
@@ -175,8 +184,7 @@ class ForkTagTools {
                     );
                     this.mergeSelectedTagIds.clear();
                     await this.selectCanonicalForEquivalents(canonical.id);
-                    await this.loadTagStats();
-                    await this.searchTags();
+                    await this.content.loadTagStats();
                 } catch (e) {
                     app.showNotification(e.message, 'error');
                 }
@@ -184,90 +192,13 @@ class ForkTagTools {
         });
         modal.show();
     }
-    async loadTagStats() {
-        try {
-            const response = await fetch('/api/admin/tag-stats');
-            const stats = await response.json();
-
-            const totalTagsEl = document.getElementById('total-tags');
-            const totalAliasesEl = document.getElementById('total-aliases');
-
-            if (totalTagsEl) totalTagsEl.textContent = stats.total_tags;
-            if (totalAliasesEl) totalAliasesEl.textContent = stats.total_aliases;
-        } catch (error) {
-            console.error('Error loading tag stats:', error);
-        }
-    }
-    async searchTags() {
-        const query = document.getElementById('fork-tag-search-input').value;
-        const resultsDiv = document.getElementById('fork-tag-search-results');
-
-        if (!query) {
-            resultsDiv.innerHTML = '';
-            return;
-        }
-
-        try {
-            const tags = await app.apiCall(`/api/tags-management/search?q=${encodeURIComponent(query)}`);
-            const tagList = Array.isArray(tags) ? tags : [];
-
-            if (tagList.length === 0) {
-                resultsDiv.innerHTML = '<p class="text-xs text-secondary p-3">' + window.i18n.t('gallery.no_tags_found') + '</p>';
-                return;
-            }
-
-            resultsDiv.innerHTML = tagList.map(tag => {
-                const aliasesHtml = (tag.aliases && tag.aliases.length > 0)
-                    ? `<div class="text-xs text-secondary mt-1">${window.i18n.t('admin.tags_management.aliases_label')}: ${tag.aliases.map(a => this.escapeHtml(a)).join(', ')}</div>`
-                    : '';
-                const mergeCheckbox = this.equivalentCanonicalTag
-                    ? `<label class="flex items-center gap-1 ml-2 text-xs">
-                        <input type="checkbox" class="merge-tag-checkbox" data-tag-id="${tag.id}"
-                            ${tag.id === this.equivalentCanonicalTag.id ? 'disabled' : ''}
-                            ${this.mergeSelectedTagIds.has(tag.id) ? 'checked' : ''}>
-                        ${window.i18n.t('admin.tags_management.merge_checkbox')}
-                       </label>`
-                    : '';
-                return `
-                <div class="bg p-3 border-b">
-                    <div class="flex justify-between items-center flex-wrap gap-2">
-                        <div class="flex items-center flex-wrap gap-1">
-                            <button class="delete-tag-btn text-xs bg-danger hover:bg-danger tag-text px-2 py-1" data-tag-id="${tag.id}">&#x2715;</button>
-                            <button type="button" class="edit-equivalents-btn text-xs btn-secondary px-2 py-1" data-tag-id="${tag.id}">${window.i18n.t('admin.tags_management.edit_equivalents')}</button>
-                            <a href="/?q=${encodeURIComponent(tag.name)}" class="tag ${tag.category} tag-text">${this.escapeHtml(tag.name)}</a>
-                            <span class="text-xs text-secondary ml-2">(${tag.post_count})</span>
-                            ${mergeCheckbox}
-                        </div>
-                        <span class="text-xs text-secondary uppercase">${tag.category}</span>
-                    </div>
-                    ${aliasesHtml}
-                </div>`;
-            }).join('');
-
-            resultsDiv.querySelectorAll('.delete-tag-btn').forEach(btn => {
-                btn.addEventListener('click', () => this.deleteTag(btn.dataset.tagId));
-            });
-            resultsDiv.querySelectorAll('.edit-equivalents-btn').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    this.selectCanonicalForEquivalents(parseInt(btn.dataset.tagId, 10));
-                    document.getElementById('equivalent-canonical-search')?.scrollIntoView({ behavior: 'smooth' });
-                });
-            });
-            resultsDiv.querySelectorAll('.merge-tag-checkbox').forEach(cb => {
-                cb.addEventListener('change', () => {
-                    this.toggleMergeTag(parseInt(cb.dataset.tagId, 10), cb.checked);
-                });
-            });
-
-        } catch (error) {
-            console.error('Error searching tags:', error);
-            resultsDiv.innerHTML = '<p class="text-xs text-danger p-3">Error searching tags</p>';
-        }
-    }
-    escapeHtml(text) {
-        const div = document.createElement('div');
-        div.textContent = text;
-        return div.innerHTML;
+    mergeOption(tagId) {
+        if (!this.equivalentCanonicalTag || !Number.isInteger(tagId) ||
+            tagId === this.equivalentCanonicalTag.id) return '';
+        const checked = this.mergeSelectedTagIds.has(tagId) ? 'checked' : '';
+        return `<label class="flex items-center gap-1 text-xs">
+            <input type="checkbox" class="merge-tag-checkbox" data-tag-id="${tagId}" ${checked}>
+            ${window.i18n.t('admin.tags_management.merge_checkbox')}
+        </label>`;
     }
 }
-document.addEventListener("DOMContentLoaded", () => new ForkTagTools());

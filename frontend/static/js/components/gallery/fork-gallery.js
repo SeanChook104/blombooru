@@ -148,6 +148,7 @@ Object.assign(BaseGallery.prototype, {
         const toggle = toolbar.querySelector('.gallery-sidebar-toggle');
         const layout = document.querySelector('.gallery-page-layout');
         const sidebar = document.getElementById('gallery-sidebar');
+        if (!toggle || !layout || !sidebar) return;
         let hidden = localStorage.getItem('gallerySidebarHidden') === 'true';
         const applySidebar = () => {
             layout.classList.toggle('gallery-sidebar-hidden', hidden);

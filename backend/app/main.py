@@ -69,6 +69,9 @@ from .utils.url_security import get_safe_return_url
 
 def get_cache_buster():
     """Get the current git commit hash to use as a cache buster, fallback to APP_VERSION"""
+    asset_revision = os.getenv("BLOMBOORU_ASSET_REVISION")
+    if asset_revision:
+        return asset_revision
     try:
         # Get short git hash
         return subprocess.check_output(['git', 'rev-parse', '--short', 'HEAD']).decode('ascii').strip()

@@ -386,8 +386,8 @@ location='desktop', is_admin=false, show_set_default=false, album_default_sort=n
 {% endmacro %}
 
 {# Sidebar Container #}
-{% macro sidebar_start(class="") %}
-<div class="xl:col-span-1 lg:col-span-1{{ ' ' + class if class else '' }}">
+{% macro sidebar_start(class="", id="") %}
+<div{% if id %} id="{{ id }}"{% endif %} class="xl:col-span-1 lg:col-span-1{{ ' ' + class if class else '' }}">
     <div class="surface p-3 border top-4">
         {% endmacro %}
 

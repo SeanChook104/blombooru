@@ -484,7 +484,7 @@ Object.assign(AdminContent.prototype, {
                         <div class="flex items-center gap-2 ml-auto">
                             <span class="text-xs text-secondary uppercase">${tag.category}</span>
                             ${ratingBadgeHtml}
-                            ${this.tagEquivalents.mergeOption(tag.id)}
+                            ${this.tagEquivalents.badge(tag.aliases)}
                         </div>
                     </div>
                 </div>
@@ -545,6 +545,9 @@ Object.assign(AdminContent.prototype, {
                         ${window.Icons.merge({ size: 16 })}
                         ${window.i18n.t('admin.tags_management.merge_tag')}
                     </button>
+                    <button type="button" id="tag-manage-equivalents" class="btn-dark px-6 py-3 font-bold text-sm cursor-pointer">
+                        ${window.i18n.t('admin.tags_management.tag_equivalents_title')}
+                    </button>
                     <button id="tag-manage-delete" class="px-6 py-3 transition-colors bg border border-danger text-danger hover:bg-danger hover:tag-text font-bold text-sm flex items-center justify-center gap-2 cursor-pointer">
                         ${window.Icons.trash({ size: 16 })}
                         ${window.i18n.t('modal.delete_tag.title')}
@@ -575,6 +578,11 @@ Object.assign(AdminContent.prototype, {
         document.getElementById('tag-manage-merge').addEventListener('click', () => {
             closeModal();
             this.showTagMergeModal(tagId, tagName, tagCategory, tagRating);
+        });
+
+        document.getElementById('tag-manage-equivalents').addEventListener('click', () => {
+            closeModal();
+            this.tagEquivalents.open(tagId);
         });
 
         document.getElementById('tag-manage-delete').addEventListener('click', () => {

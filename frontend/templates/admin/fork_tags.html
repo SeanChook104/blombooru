@@ -1,35 +1,35 @@
-    <div class="mb-4">
-        <h3 class="text-sm font-bold mb-3">{{ t('admin.tags_management.tag_equivalents_title') }}</h3>
-        <div class="bg p-4 border">
-            <p class="text-xs text-secondary mb-3">{{ t('admin.tags_management.tag_equivalents_hint') }}</p>
-            <div class="flex gap-2 mb-3">
-                <input type="text" id="equivalent-canonical-search"
-                    placeholder="{{ t('admin.tags_management.canonical_tag_placeholder') }}"
-                    class="flex-1 w-full bg px-3 py-2 border text-xs focus:outline-none hover:border-primary transition-colors focus:border-primary">
-                <button type="button" id="equivalent-canonical-search-btn" class="btn-primary">
-                    {{ t('common.search') }}
-                </button>
-            </div>
-            <div id="equivalent-canonical-results" class="max-h-32 overflow-y-auto mb-3"></div>
-            <div id="equivalent-canonical-selected" class="hidden mb-3 p-3 border bg">
-                <div class="text-xs text-secondary mb-1">{{ t('admin.tags_management.canonical_tag') }}</div>
-                <div class="font-bold text-sm" id="equivalent-canonical-name"></div>
-                <div class="text-xs text-secondary mt-1" id="equivalent-canonical-meta"></div>
-            </div>
-            <label class="block text-xs font-bold mb-2">{{ t('admin.tags_management.equivalent_names') }}</label>
-            <textarea id="equivalent-aliases-input" rows="2"
-                placeholder="{{ t('admin.tags_management.equivalent_names_placeholder') }}"
-                class="w-full bg px-3 py-2 border text-xs mb-3 focus:outline-none hover:border-primary transition-colors focus:border-primary"></textarea>
-            <button type="button" id="equivalent-aliases-save-btn" class="btn-primary w-full mb-2" disabled>
-                {{ t('admin.tags_management.save_equivalents') }}
-            </button>
-            <div id="equivalent-aliases-status" class="text-xs hidden"></div>
-            <div class="border-t pt-3 mt-3">
-                <p class="text-xs text-secondary mb-2">{{ t('admin.tags_management.merge_tags_hint') }}</p>
-                <div id="merge-tag-selection" class="max-h-32 overflow-y-auto mb-2 text-xs"></div>
-                <button type="button" id="merge-tags-btn" class="btn-secondary w-full" disabled>
-                    {{ t('admin.tags_management.merge_into_canonical') }}
-                </button>
-            </div>
-        </div>
+<dialog id="tag-equivalents-dialog" aria-labelledby="tag-equivalents-title"
+    class="surface text border p-4 m-auto w-full max-w-lg max-h-[90vh] overflow-y-auto">
+    <h3 id="tag-equivalents-title" class="font-bold mb-1">{{ t('admin.tags_management.tag_equivalents_title') }}</h3>
+    <p id="equivalent-tag-name" class="text-sm font-bold break-all"></p>
+    <p class="text-xs text-secondary mb-4">{{ t('admin.tags_management.tag_equivalents_hint') }}</p>
+
+    <label id="equivalent-alias-list-label" class="block text-xs font-bold mb-2">{{ t('admin.tags_management.equivalent_names') }}</label>
+    <ul id="equivalent-alias-list" aria-labelledby="equivalent-alias-list-label" class="flex flex-wrap gap-2 mb-4"></ul>
+
+    <label for="equivalent-add-input" class="block text-xs font-bold mb-1">{{ t('admin.tags_management.add_alias') }}</label>
+    <form id="equivalent-add-form" class="flex gap-2 mb-3">
+        <input id="equivalent-add-input" class="bg border px-2 py-1 text-sm flex-1 min-w-0"
+            placeholder="{{ t('admin.tags_management.equivalent_names_placeholder') }}" autocomplete="off" disabled>
+        <button id="equivalent-add-btn" type="submit" class="btn" disabled>{{ t('common.add') }}</button>
+    </form>
+
+    <label for="equivalent-tag-search" class="block text-xs font-bold mb-1">{{ t('admin.tags_management.find_alias_tag') }}</label>
+    <form id="equivalent-search-form" class="flex gap-2 mb-2">
+        <input id="equivalent-tag-search" class="bg border px-2 py-1 text-sm flex-1 min-w-0"
+            placeholder="{{ t('common.search_tags_placeholder') }}" autocomplete="off" disabled>
+        <button id="equivalent-search-btn" type="submit" class="btn" disabled>{{ t('common.search') }}</button>
+    </form>
+    <div id="equivalent-tag-results" class="max-h-48 overflow-y-auto mb-3"></div>
+    <p id="equivalent-status" role="status" class="text-xs mb-3"></p>
+
+    <div id="equivalent-merge-warning" class="hidden border p-3 mb-3">
+        <p id="equivalent-merge-message" class="text-sm mb-2"></p>
+        <button id="equivalent-confirm-merge" type="button" class="btn-danger">{{ t('admin.tags_management.merge_into_canonical') }}</button>
+        <button id="equivalent-cancel-merge" type="button" class="btn">{{ t('common.cancel') }}</button>
     </div>
+    <div class="flex justify-end gap-2">
+        <button id="equivalent-close" type="button" class="btn">{{ t('common.cancel') }}</button>
+        <button id="equivalent-save" type="button" class="btn-primary" disabled>{{ t('admin.tags_management.save_equivalents') }}</button>
+    </div>
+</dialog>

@@ -4,9 +4,9 @@ import io
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel
-from sqlalchemy import case, desc, func
+from sqlalchemy import case, desc, func, or_
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from ...auth import require_admin_mode
 from ...config import settings
@@ -287,14 +287,18 @@ async def search_tags(
     if not q_lower:
         return {"tags": []}
 
+    literal_query = q_lower.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    exact_alias = Tag.aliases.any(TagAlias.alias_name == q_lower)
     priority = case(
         (func.lower(Tag.name) == q_lower, 1),
-        (Tag.name.ilike(f"{q_lower}%"), 2),
-        else_=3
+        (exact_alias, 2),
+        (Tag.name.ilike(f"{literal_query}%", escape="\\"), 3),
+        else_=4
     )
 
-    tags = db.query(Tag).filter(
-        Tag.name.ilike(f"%{q_lower}%")
+    pattern = f"%{literal_query}%"
+    tags = db.query(Tag).options(selectinload(Tag.aliases)).filter(
+        or_(Tag.name.ilike(pattern, escape="\\"), Tag.aliases.any(TagAlias.alias_name.ilike(pattern, escape="\\")))
     ).order_by(
         priority,
         desc(Tag.post_count),
@@ -302,7 +306,10 @@ async def search_tags(
         Tag.name
     ).limit(50).all()
 
-    return {"tags": [TagResponse.model_validate(tag) for tag in tags]}
+    return {"tags": [
+        {**TagResponse.model_validate(tag).model_dump(), "aliases": sorted(a.alias_name for a in tag.aliases)}
+        for tag in tags
+    ]}
 
 @router.delete("/clear-tags")
 async def clear_all_tags(

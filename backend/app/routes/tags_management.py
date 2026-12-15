@@ -109,6 +109,7 @@ def _merge_source_tags_into_canonical(db, canonical, sources):
 
 class AliasesUpdate(BaseModel):
     aliases: List[str]
+    confirmed_merge_ids: Optional[List[int]] = None
 
 
 class MergeTagsRequest(BaseModel):
@@ -392,11 +393,26 @@ async def update_tag_aliases(
         _validate_aliases_for_tag(db, tag, alias_names)
 
         sources_to_merge = _tags_to_merge_for_aliases(db, tag, alias_names)
+        if body.confirmed_merge_ids is not None:
+            confirmed = set(body.confirmed_merge_ids)
+            if any(source.id not in confirmed for source in sources_to_merge):
+                raise HTTPException(status_code=409, detail={
+                    "code": "confirm_alias_merge",
+                    "tags": [{"id": source.id, "name": source.name} for source in sources_to_merge],
+                })
+        original_aliases = set(db.scalars(
+            select(TagAlias.alias_name).where(TagAlias.target_tag_id == tag.id)
+        ))
         merged = _merge_source_tags_into_canonical(
             db, tag, sources_to_merge
         )
 
         db.flush()
+        if merged:
+            inherited_aliases = set(db.scalars(
+                select(TagAlias.alias_name).where(TagAlias.target_tag_id == tag.id)
+            )) - original_aliases
+            alias_names = list(dict.fromkeys([*alias_names, *sorted(inherited_aliases)]))
         db.query(TagAlias).filter(TagAlias.target_tag_id == tag.id).delete()
         for alias_name in alias_names:
             db.add(TagAlias(alias_name=alias_name, target_tag_id=tag.id))

@@ -1952,3 +1952,6 @@ input.search-drop-active {
     text-align: right;
     font-variant-numeric: tabular-nums;
 }
+#tag-equivalents-dialog::backdrop {
+    background: rgb(0 0 0 / 65%);
+}

@@ -1,204 +1,222 @@
 class ForkTagTools {
     constructor(content) {
         this.content = content;
-        this.equivalentCanonicalTag = null;
-        this.mergeSelectedTagIds = new Set();
-        this.setupTagEquivalents();
-        document.getElementById('tag-search-results')?.addEventListener('change', (event) => {
-            const checkbox = event.target;
-            if (checkbox.matches('.merge-tag-checkbox')) {
-                this.toggleMergeTag(Number(checkbox.dataset.tagId), checkbox.checked);
-            }
+        this.dialog = document.getElementById('tag-equivalents-dialog');
+        if (!this.dialog) return;
+
+        this.controls = Object.fromEntries([
+            'tag-name', 'alias-list', 'add-input', 'add-btn', 'tag-search', 'search-btn',
+            'tag-results', 'status', 'merge-warning', 'merge-message', 'confirm-merge',
+            'cancel-merge', 'close', 'save',
+        ].map(name => [name, document.getElementById(`equivalent-${name}`)]));
+        this.editableControls = ['add-input', 'add-btn', 'tag-search', 'search-btn', 'save'];
+        this.aliases = new Set();
+        this.saving = false;
+
+        document.getElementById('equivalent-add-form').addEventListener('submit', event => {
+            event.preventDefault();
+            const input = this.controls['add-input'];
+            this.addAliases(input.value.split(','));
+            input.value = '';
+        });
+        document.getElementById('equivalent-search-form').addEventListener('submit', event => {
+            event.preventDefault();
+            this.search();
+        });
+        this.controls.close.addEventListener('click', () => this.dialog.close());
+        this.controls.save.addEventListener('click', () => this.save([]));
+        this.controls['confirm-merge'].addEventListener('click', () => this.save(this.pendingMergeIds));
+        this.controls['cancel-merge'].addEventListener('click', () => this.clearMergeWarning());
+        this.dialog.addEventListener('cancel', event => {
+            if (this.saving) event.preventDefault();
+        });
+        this.dialog.addEventListener('close', () => {
+            this.tag = null;
+            this.searchController?.abort();
         });
     }
-    setupTagEquivalents() {
-        const searchBtn = document.getElementById('equivalent-canonical-search-btn');
-        const searchInput = document.getElementById('equivalent-canonical-search');
-        const saveBtn = document.getElementById('equivalent-aliases-save-btn');
-        const mergeBtn = document.getElementById('merge-tags-btn');
 
-        searchBtn?.addEventListener('click', () => this.searchCanonicalForEquivalents());
-        searchInput?.addEventListener('keypress', (e) => {
-            if (e.key === 'Enter') this.searchCanonicalForEquivalents();
-        });
-        saveBtn?.addEventListener('click', () => this.saveTagEquivalents());
-        mergeBtn?.addEventListener('click', () => this.mergeTagsIntoCanonical());
+    t(key, params) {
+        return window.i18n.t(`admin.tags_management.${key}`, params);
     }
-    async searchCanonicalForEquivalents() {
-        const query = document.getElementById('equivalent-canonical-search')?.value?.trim();
-        const resultsDiv = document.getElementById('equivalent-canonical-results');
-        if (!query || !resultsDiv) return;
 
-        try {
-            const response = await app.apiCall(`/api/tags-management/search?q=${encodeURIComponent(query)}`);
-            const tags = Array.isArray(response) ? response : [];
-            if (tags.length === 0) {
-                resultsDiv.innerHTML = `<p class="text-xs text-secondary p-2">${window.i18n.t('gallery.no_tags_found')}</p>`;
-                return;
-            }
-            resultsDiv.innerHTML = tags.map(tag => `
-                <button type="button" class="equivalent-canonical-pick w-full text-left bg p-2 border-b text-xs hover:border-primary"
-                    data-tag-id="${tag.id}" data-tag-name="${escapeHtml(tag.name)}">
-                    <span class="tag ${escapeHtml(tag.category)}">${escapeHtml(tag.name)}</span>
-                    <span class="text-secondary ml-2">(${tag.post_count})</span>
-                </button>
-            `).join('');
-            resultsDiv.querySelectorAll('.equivalent-canonical-pick').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    const tagId = parseInt(btn.dataset.tagId, 10);
-                    this.selectCanonicalForEquivalents(tagId);
-                });
-            });
-        } catch (e) {
-            resultsDiv.innerHTML = `<p class="text-xs text-danger p-2">${escapeHtml(e.message)}</p>`;
-        }
+    badge(aliases) {
+        if (!aliases?.length) return '';
+        const label = escapeHtml(this.t('alias_count', { count: aliases.length }));
+        return `<span class="bg border text-xs px-1.5 py-0.5 whitespace-nowrap" title="${escapeHtml(aliases.join(', '))}">${label}</span>`;
     }
-    async selectCanonicalForEquivalents(tagId) {
+
+    async open(tagId) {
+        if (!this.dialog || this.dialog.open) return;
+        this.tag = null;
+        this.aliases.clear();
+        this.controls['tag-name'].textContent = '';
+        this.controls['add-input'].value = '';
+        this.controls['tag-search'].value = '';
+        this.controls['tag-results'].replaceChildren();
+        this.clearMergeWarning();
+        this.controls.status.textContent = window.i18n.t('common.loading');
+        this.dialog.showModal();
+
+        const dialogSession = Symbol();
+        this.dialogSession = dialogSession;
         try {
             const tag = await app.apiCall(`/api/tags-management/${tagId}`);
-            this.equivalentCanonicalTag = tag;
-            this.mergeSelectedTagIds.clear();
-            this.renderEquivalentCanonicalSelected();
-            this.renderMergeTagSelection();
-            document.getElementById('equivalent-aliases-save-btn')?.removeAttribute('disabled');
-            document.getElementById('merge-tags-btn')?.removeAttribute('disabled');
-            await this.content.searchTags();
-        } catch (e) {
-            app.showNotification(e.message, 'error');
-        }
-    }
-    renderEquivalentCanonicalSelected() {
-        const panel = document.getElementById('equivalent-canonical-selected');
-        const nameEl = document.getElementById('equivalent-canonical-name');
-        const metaEl = document.getElementById('equivalent-canonical-meta');
-        const aliasesInput = document.getElementById('equivalent-aliases-input');
-        const tag = this.equivalentCanonicalTag;
-        if (!panel || !tag) return;
-
-        panel.classList.remove('hidden');
-        if (nameEl) nameEl.textContent = tag.name;
-        if (metaEl) {
-            metaEl.textContent = `${tag.category} · ${tag.post_count} ${window.i18n.t('admin.tags_management.posts_label')}`;
-        }
-        if (aliasesInput) {
-            aliasesInput.value = (tag.aliases || []).join(', ');
-        }
-        document.getElementById('equivalent-canonical-results').innerHTML = '';
-    }
-    parseEquivalentNames(text) {
-        if (!text || !text.trim()) return [];
-        return text.split(/[,\s]+/).map(s => s.trim().toLowerCase()).filter(Boolean);
-    }
-    async saveTagEquivalents() {
-        const tag = this.equivalentCanonicalTag;
-        const statusEl = document.getElementById('equivalent-aliases-status');
-        if (!tag) return;
-
-        const aliases = this.parseEquivalentNames(
-            document.getElementById('equivalent-aliases-input')?.value || ''
-        );
-
-        try {
-            const result = await app.apiCall(`/api/tags-management/${tag.id}/aliases`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ aliases }),
-            });
-            this.equivalentCanonicalTag = { ...tag, aliases: result.aliases };
-            const merged = result.merged || [];
-            const msg = merged.length > 0
-                ? window.i18n.t('admin.tags_management.equivalents_saved_merged', {
-                    tags: merged.join(', '),
-                })
-                : window.i18n.t('admin.tags_management.equivalents_saved');
-            if (statusEl) {
-                statusEl.classList.remove('hidden');
-                statusEl.className = 'text-xs text-success';
-                statusEl.textContent = msg;
+            if (!this.dialog.open || this.dialogSession !== dialogSession) return;
+            this.tag = tag;
+            this.aliases = new Set(tag.aliases);
+            this.controls['tag-name'].textContent = tag.name;
+            this.controls.status.textContent = '';
+            this.renderAliases();
+            this.setDisabled(false);
+        } catch (error) {
+            if (this.dialog.open && this.dialogSession === dialogSession) {
+                this.controls.status.textContent = error.message;
             }
-            app.showNotification(msg, 'success');
-            if (merged.length > 0) {
-                await this.selectCanonicalForEquivalents(tag.id);
-                await this.content.loadTagStats();
-            } else {
-                await this.content.refreshTagViews();
-            }
-        } catch (e) {
-            if (statusEl) {
-                statusEl.classList.remove('hidden');
-                statusEl.className = 'text-xs text-danger';
-                statusEl.textContent = e.message;
-            }
-            app.showNotification(e.message, 'error');
         }
     }
-    renderMergeTagSelection() {
-        const container = document.getElementById('merge-tag-selection');
-        const tag = this.equivalentCanonicalTag;
-        if (!container || !tag) {
-            if (container) container.innerHTML = '';
-            return;
-        }
-        container.innerHTML = `<p class="text-secondary mb-2">${window.i18n.t('admin.tags_management.merge_select_hint')}</p>`;
-    }
-    toggleMergeTag(tagId, checked) {
-        if (checked) {
-            this.mergeSelectedTagIds.add(tagId);
-        } else {
-            this.mergeSelectedTagIds.delete(tagId);
-        }
-    }
-    async mergeTagsIntoCanonical() {
-        const canonical = this.equivalentCanonicalTag;
-        if (!canonical) return;
 
-        const sourceIds = [...this.mergeSelectedTagIds].filter(id => id !== canonical.id);
-        if (sourceIds.length === 0) {
-            app.showNotification(window.i18n.t('admin.tags_management.merge_no_sources'), 'warning');
-            return;
+    setDisabled(disabled) {
+        for (const key of this.editableControls) {
+            this.controls[key].disabled = disabled || !this.tag;
         }
-
-        const modal = new ModalHelper({
-            id: 'merge-tags-modal',
-            type: 'warning',
-            title: window.i18n.t('admin.tags_management.merge_confirm_title'),
-            message: window.i18n.t('admin.tags_management.merge_confirm_message', { tag: canonical.name }),
-            confirmText: window.i18n.t('common.confirm'),
-            cancelText: window.i18n.t('common.cancel'),
-            onConfirm: async () => {
-                try {
-                    const result = await app.apiCall('/api/tags-management/merge', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            canonical_tag_id: canonical.id,
-                            source_tag_ids: sourceIds,
-                        }),
-                    });
-                    app.showNotification(
-                        window.i18n.t('admin.tags_management.merge_complete', {
-                            tag: result.canonical,
-                            count: result.merged.length,
-                        }),
-                        'success'
-                    );
-                    this.mergeSelectedTagIds.clear();
-                    await this.selectCanonicalForEquivalents(canonical.id);
-                    await this.content.loadTagStats();
-                } catch (e) {
-                    app.showNotification(e.message, 'error');
-                }
-            },
+        this.controls.close.disabled = this.saving;
+        this.controls['confirm-merge'].disabled = this.saving;
+        this.controls['cancel-merge'].disabled = this.saving;
+        this.dialog.querySelectorAll('[data-alias-action]').forEach(button => {
+            button.disabled = disabled;
         });
-        modal.show();
     }
-    mergeOption(tagId) {
-        if (!this.equivalentCanonicalTag || !Number.isInteger(tagId) ||
-            tagId === this.equivalentCanonicalTag.id) return '';
-        const checked = this.mergeSelectedTagIds.has(tagId) ? 'checked' : '';
-        return `<label class="flex items-center gap-1 text-xs">
-            <input type="checkbox" class="merge-tag-checkbox" data-tag-id="${tagId}" ${checked}>
-            ${window.i18n.t('admin.tags_management.merge_checkbox')}
-        </label>`;
+
+    clearMergeWarning() {
+        this.pendingMergeIds = [];
+        this.controls['merge-warning'].classList.add('hidden');
+        this.controls.status.textContent = '';
+        this.setDisabled(false);
+        this.renderAliases();
+    }
+
+    addAliases(names) {
+        if (!this.tag || this.saving || this.pendingMergeIds.length) return;
+        for (const rawName of names) {
+            const name = rawName.trim().toLowerCase();
+            if (name && name !== this.tag.name.toLowerCase()) this.aliases.add(name);
+        }
+        this.renderAliases();
+    }
+
+    renderAliases() {
+        const list = this.controls['alias-list'];
+        list.replaceChildren();
+        if (!this.aliases.size && this.tag) {
+            const empty = document.createElement('li');
+            empty.className = 'text-xs text-secondary';
+            empty.textContent = this.t('no_aliases');
+            list.append(empty);
+        }
+        for (const name of this.aliases) {
+            const item = document.createElement('li');
+            item.className = 'border bg flex items-center gap-2 max-w-full px-2 py-1 text-xs';
+            const label = document.createElement('span');
+            label.className = 'break-all';
+            label.textContent = name;
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.dataset.aliasAction = 'remove';
+            remove.textContent = '×';
+            remove.setAttribute('aria-label', this.t('remove_alias', { name }));
+            remove.addEventListener('click', () => {
+                this.aliases.delete(name);
+                this.renderAliases();
+            });
+            item.append(label, remove);
+            list.append(item);
+        }
+        this.dialog.querySelectorAll('[data-alias-action="add"]').forEach(button => {
+            const added = this.aliases.has(button.dataset.aliasName);
+            button.disabled = added;
+            button.textContent = window.i18n.t(added ? 'admin.tags_management.alias_added' : 'common.add');
+        });
+    }
+
+    async search() {
+        if (!this.tag) return;
+        const query = this.controls['tag-search'].value.trim();
+        const results = this.controls['tag-results'];
+        this.searchController?.abort();
+        results.replaceChildren();
+        if (!query) return;
+        const controller = new AbortController();
+        this.searchController = controller;
+        results.textContent = window.i18n.t('common.loading');
+        try {
+            const { tags } = await app.apiCall(`/api/admin/search-tags?q=${encodeURIComponent(query)}`, {
+                signal: controller.signal,
+            });
+            if (controller.signal.aborted || !this.dialog.open) return;
+            const matches = tags.filter(tag => tag.id !== this.tag.id);
+            results.replaceChildren();
+            if (!matches.length) results.textContent = window.i18n.t('gallery.no_tags_found');
+            for (const tag of matches) {
+                const row = document.createElement('div');
+                row.className = 'bg border-b flex items-center justify-between gap-2 p-2 text-xs';
+                const name = document.createElement('span');
+                name.className = 'break-all';
+                name.textContent = `${tag.name} (${tag.post_count})`;
+                const add = document.createElement('button');
+                add.type = 'button';
+                add.className = 'btn';
+                add.dataset.aliasAction = 'add';
+                add.dataset.aliasName = tag.name;
+                add.addEventListener('click', () => this.addAliases([tag.name]));
+                row.append(name, add);
+                results.append(row);
+            }
+            this.renderAliases();
+            if (this.saving || this.pendingMergeIds.length) this.setDisabled(true);
+        } catch (error) {
+            if (!controller.signal.aborted) results.textContent = error.message;
+        }
+    }
+
+    async save(confirmedMergeIds) {
+        if (!this.tag || this.saving) return;
+        this.saving = true;
+        this.setDisabled(true);
+        this.controls.status.textContent = window.i18n.t('common.loading');
+        try {
+            const response = await fetch(`/api/tags-management/${this.tag.id}/aliases`, {
+                method: 'PUT',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ aliases: [...this.aliases], confirmed_merge_ids: confirmedMergeIds }),
+            });
+            const data = await response.json();
+            if (response.status === 409 && data.detail?.code === 'confirm_alias_merge') {
+                this.pendingMergeIds = data.detail.tags.map(tag => tag.id);
+                this.controls['merge-message'].textContent = this.t('confirm_alias_merge', {
+                    tags: data.detail.tags.map(tag => tag.name).join(', '),
+                    tag: this.tag.name,
+                });
+                this.controls['merge-warning'].classList.remove('hidden');
+                this.controls.status.textContent = '';
+                return;
+            }
+            if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : response.statusText);
+            this.pendingMergeIds = [];
+            this.controls['merge-warning'].classList.add('hidden');
+            this.aliases = new Set(data.aliases);
+            this.renderAliases();
+            this.controls.status.textContent = data.merged?.length
+                ? this.t('equivalents_saved_merged', { tags: data.merged.join(', ') })
+                : this.t('equivalents_saved');
+            await this.content.refreshTagViews();
+        } catch (error) {
+            this.controls.status.textContent = error.message;
+        } finally {
+            this.saving = false;
+            this.setDisabled(this.pendingMergeIds.length > 0);
+            if (!this.pendingMergeIds.length) this.renderAliases();
+        }
     }
 }

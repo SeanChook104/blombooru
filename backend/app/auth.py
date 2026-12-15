@@ -3,7 +3,7 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from fastapi import Cookie, Depends, HTTPException, status
+from fastapi import Cookie, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
 from sqlalchemy.orm import Session
@@ -64,63 +64,6 @@ def authenticate_user(db: Session, username: str, password: str):
         return False
     return user
 
-def get_current_user(
-    token: Optional[str] = Depends(oauth2_scheme),
-    admin_token: Optional[str] = Cookie(default=None),
-    db: Session = Depends(get_db)
-):
-    token_to_use = admin_token or token
-    
-    if not token_to_use:
-        return None
-    
-    try:
-        payload = jwt.decode(token_to_use, settings.SECRET_KEY, algorithms=[ALGORITHM])
-        username: str = payload.get("sub")
-        if username is None:
-            return None
-    except JWTError:
-        return None
-    
-    user = db.query(User).filter(User.username == username).first()
-    return user
-
-def get_current_admin_user(
-    current_user: Optional[User] = Depends(get_current_user)
-):
-    if not current_user:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Not authenticated"
-        )
-    return current_user
-
-def is_admin_mode(admin_mode: Optional[str] = Cookie(default=None)):
-    """Check if the admin_mode UI toggle cookie is set.
-    
-    NOTE: This is NOT a security gate. It is a UI safety toggle that prevents
-    accidental destructive actions (like deleting media) when the user is not
-    actively in "admin mode". Actual authentication is enforced separately by
-    get_current_admin_user(), which validates the JWT token.
-    """
-    return admin_mode == "true"
-
-def require_admin_mode(
-    current_user: User = Depends(get_current_admin_user),
-    admin_mode_active: bool = Depends(is_admin_mode)
-):
-    """Require both a valid JWT session AND the admin_mode UI toggle.
-    
-    Security is enforced by get_current_admin_user (JWT validation).
-    The admin_mode check is a UX safeguard against accidental actions.
-    """
-    if not admin_mode_active:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="You need to be logged in as the admin to perform this action"
-        )
-    return current_user
-
 def generate_api_key() -> str:
     """Generate a new API key with 'blom_' prefix"""
     random_part = secrets.token_urlsafe(32)
@@ -130,13 +73,11 @@ def hash_api_key(key: str) -> str:
     """Hash an API key using SHA-256"""
     return hashlib.sha256(key.encode('utf-8')).hexdigest()
 
-def verify_api_key(db: Session, key: str) -> Optional[User]:
+def verify_api_key_record(db: Session, key: str):
     """
-    Verify an API key and return the associated User if valid.
+    Verify an API key and return the ApiKey model if valid.
     Also updates the last_used_at timestamp.
     """
-    from datetime import datetime
-
     from .models import ApiKey
     
     key_hash = hash_api_key(key)
@@ -153,38 +94,199 @@ def verify_api_key(db: Session, key: str) -> Optional[User]:
     api_key.last_used_at = datetime.now(timezone.utc)
     db.commit()
     
-    return api_key.user
+    return api_key
+
+def verify_api_key(db: Session, key: str) -> Optional[User]:
+    """
+    Verify an API key and return the associated User if valid.
+    Also updates the last_used_at timestamp.
+    """
+    record = verify_api_key_record(db, key)
+    return record.user if record else None
+
+def get_api_key_from_request(
+    request: Request,
+    db: Session = Depends(get_db)
+):
+    if hasattr(request.state, "current_api_key") and request.state.current_api_key is not None:
+        return request.state.current_api_key
+
+    import base64 as _base64
+
+    auth_header = request.headers.get("Authorization", "")
+    api_key_record = None
+
+    # Bearer blom_<key>
+    if auth_header.startswith("Bearer blom_"):
+        key = auth_header[7:]
+        api_key_record = verify_api_key_record(db, key)
+
+    # Bare blom_<key> (no Bearer prefix)
+    elif auth_header.startswith("blom_"):
+        api_key_record = verify_api_key_record(db, auth_header)
+
+    # Basic auth with API key as the password field
+    elif auth_header.startswith("Basic "):
+        try:
+            decoded = _base64.b64decode(auth_header[6:]).decode("utf-8")
+            if ":" in decoded:
+                _, password = decoded.split(":", 1)
+                if password.startswith("blom_"):
+                    api_key_record = verify_api_key_record(db, password)
+        except Exception:
+            pass
+
+    # ?api_key= query parameter
+    if not api_key_record:
+        api_key = request.query_params.get("api_key")
+        if api_key and api_key.startswith("blom_"):
+            api_key_record = verify_api_key_record(db, api_key)
+
+    if api_key_record:
+        request.state.current_api_key = api_key_record
+
+    return api_key_record
 
 def get_current_user_from_api_key(
-    authorization: Optional[str] = Depends(oauth2_scheme),
+    request: Request,
     db: Session = Depends(get_db)
 ) -> Optional[User]:
     """
-    FastAPI dependency to get current user from API key.
-    Expects Authorization: Bearer <api_key> header.
+    FastAPI dependency to get current user from any API key presentation:
+    - Authorization: Bearer blom_<key>
+    - Authorization: blom_<key>  (bare, no Bearer prefix)
+    - Authorization: Basic <base64(user:blom_key)>
+    - ?api_key=blom_<key> query parameter
     """
-    if not authorization:
-        return None
-    
-    # Extract the key from "Bearer <key>"
-    if not authorization.startswith("blom_"):
-        return None
-    
-    return verify_api_key(db, authorization)
+    api_key_record = get_api_key_from_request(request, db)
+    return api_key_record.user if api_key_record else None
 
-def require_admin_or_api_key(
+def get_current_user(
+    token: Optional[str] = Depends(oauth2_scheme),
+    admin_token: Optional[str] = Cookie(default=None),
+    db: Session = Depends(get_db)
+):
+    token_to_use = admin_token or token
+    
+    if not token_to_use or token_to_use.startswith("blom_"):
+        return None
+    
+    try:
+        payload = jwt.decode(token_to_use, settings.SECRET_KEY, algorithms=[ALGORITHM])
+        username: str = payload.get("sub")
+        if username is None:
+            return None
+    except JWTError:
+        return None
+    
+    user = db.query(User).filter(User.username == username).first()
+    return user
+
+def _resolve_access_level_with_db(request: Request, db: Session) -> str:
+    api_key = get_api_key_from_request(request, db)
+    if api_key:
+        permission = getattr(api_key, "permission", None)
+        return permission if permission in ("read", "write", "admin") else "read"
+
+    auth_header = request.headers.get("Authorization", "")
+    bearer = auth_header[7:] if auth_header.startswith("Bearer ") else None
+    cookie_token = request.cookies.get("admin_token")
+    user = get_current_user(token=bearer, admin_token=cookie_token, db=db)
+    if user:
+        return "admin"
+
+    return "read" if not settings.REQUIRE_AUTH else "none"
+
+def resolve_access_level(request: Request, db: Optional[Session] = None) -> str:
+    """Return the caller's access level: 'none', 'read', 'write' or 'admin'."""
+    own_session = None
+    try:
+        if db is None:
+            from . import database
+            if database.SessionLocal is None:
+                database.init_engine()
+            if database.SessionLocal is None:
+                return "none"
+            own_session = database.SessionLocal()
+            db = own_session
+        return _resolve_access_level_with_db(request, db)
+    except Exception as e:
+        logger.error(f"Access level resolution failed: {e}")
+        return "none"
+    finally:
+        if own_session is not None:
+            own_session.close()
+
+def _enforce_api_key_permission(request: Request, api_key_user: User) -> User:
+    """Enforce permission tier for API key authentication (fail-closed to 'read')."""
+    api_key = getattr(request.state, "current_api_key", None)
+    permission = getattr(api_key, "permission", "read") if api_key else "read"
+    if request.url.path.startswith("/api/admin") and permission != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This API key requires administrator access"
+        )
+    elif permission not in ("write", "admin"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This API key has read-only access"
+        )
+    return api_key_user
+
+def _authenticate_admin_request(
+    request: Request,
+    current_user: Optional[User],
+    api_key_user: Optional[User]
+) -> tuple[User, bool]:
+    """Authenticate request via API key or session JWT.
+    
+    Returns (user, is_api_key).
+    Raises 401 if unauthenticated, or 403 if API key lacks required permissions.
+    """
+    if api_key_user:
+        return _enforce_api_key_permission(request, api_key_user), True
+
+    if not current_user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Not authenticated",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return current_user, False
+
+def get_current_admin_user(
+    request: Request,
+    current_user: Optional[User] = Depends(get_current_user),
+    api_key_user: Optional[User] = Depends(get_current_user_from_api_key)
+) -> User:
+    user, _ = _authenticate_admin_request(request, current_user, api_key_user)
+    return user
+
+def is_admin_mode(admin_mode: Optional[str] = Cookie(default=None)):
+    """Check if the admin_mode UI toggle cookie is set.
+    
+    NOTE: This is NOT a security gate. It is a UI safety toggle that prevents
+    accidental destructive actions. Authentication is enforced separately.
+    """
+    return admin_mode == "true"
+
+def require_admin_mode(
+    request: Request,
     current_user: Optional[User] = Depends(get_current_user),
     admin_mode_active: bool = Depends(is_admin_mode),
-    api_user: Optional[User] = Depends(get_current_user_from_api_key),
-):
-    """Allow actions from admin-mode session or valid API key."""
-    if current_user and admin_mode_active:
-        return current_user
+    api_key_user: Optional[User] = Depends(get_current_user_from_api_key)
+) -> User:
+    """Require admin credentials (session JWT or API key) plus the admin_mode UI toggle for browser sessions."""
+    user, is_api_key = _authenticate_admin_request(request, current_user, api_key_user)
 
-    if api_user:
-        return api_user
+    if is_api_key:
+        return user
 
-    raise HTTPException(
-        status_code=status.HTTP_403_FORBIDDEN,
-        detail="You need to be logged in as the admin or provide a valid API key"
-    )
+    # Only enforce the admin_mode UI toggle for browser sessions (identified by the admin_token cookie)
+    has_session_cookie = bool(request.cookies.get("admin_token"))
+    if has_session_cookie and not admin_mode_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You need to be logged in as the admin to perform this action"
+        )
+    return user

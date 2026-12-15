@@ -1,5 +1,5 @@
+import asyncio
 import hashlib
-import json
 from functools import wraps
 from typing import Callable, Optional
 
@@ -28,7 +28,8 @@ def cache_response(expire: int = 3600, key_prefix: str = "cache"):
             
             # Generate cache key based on URL and query params
             url = str(request.url)
-            key = f"{key_prefix}:{hashlib.md5(url.encode()).hexdigest()}"
+            api_key_component = getattr(request.state, "resolved_api_key", None) or ""
+            key = f"{key_prefix}:{hashlib.md5((url + api_key_component).encode()).hexdigest()}"
             
             cached_data = redis_cache.get(key)
             if cached_data:
@@ -68,37 +69,44 @@ def invalidate_cache(*prefixes: str):
     except Exception as e:
         logger.error(f"Error invalidating cache: {e}")
 
-def invalidate_media_cache():
-    """Invalidate all media-related caches"""
-    invalidate_cache("media_list", "media_detail", "search", "danbooru")
+def invalidate_related_cache():
+    """Invalidate all related-media caches"""
+    invalidate_cache("related_media")
 
-def invalidate_tag_cache():
+def invalidate_media_cache(rebuild_similarity: bool = True):
+    """Invalidate all media-related caches"""
+    if rebuild_similarity:
+        try:
+            from ..services.similarity import schedule_rebuild, similarity_index
+            loop = asyncio.get_running_loop()
+            loop.create_task(schedule_rebuild())
+        except RuntimeError:
+            pass
+        except Exception:
+            pass
+    invalidate_cache("media_list", "media_detail", "search", "danbooru", "related_media")
+
+def invalidate_tag_cache(rebuild_similarity: bool = True):
     """Invalidate all tag-related caches"""
-    invalidate_cache("tags", "tag_detail", "autocomplete", "danbooru", "media_list", "search")
+    if rebuild_similarity:
+        try:
+            from ..services.similarity import schedule_rebuild, similarity_index
+            loop = asyncio.get_running_loop()
+            loop.create_task(schedule_rebuild())
+        except RuntimeError:
+            pass
+        except Exception:
+            pass
+    invalidate_cache("tags", "tag_detail", "tags_list", "autocomplete", "danbooru", "media_list", "search", "related_media")
 
 def invalidate_album_cache():
     """Invalidate all album-related caches"""
-    invalidate_cache("album_list", "album_contents", "danbooru")
+    invalidate_cache("album_tree", "album_autocomplete", "danbooru", "related_media")
 
 def invalidate_media_item_cache(media_id: int):
     """
     Invalidate cache for a specific media item.
-    This should be called when a single media item's properties change
-    (like sharing status or parent relationships) that affect its display.
+    Also invalidates global lists since the item's properties or tags may have changed.
     """
-    c = redis_cache.client
-    if not c:
-        return
-    
-    try:
-        all_keys = list(c.scan_iter(f"media_detail:{media_id}:*", count=100))
-        
-        for prefix in ["media_list", "search", "danbooru"]:
-            for key in c.scan_iter(f"{prefix}:*", count=100):
-                all_keys.append(key)
-        
-        if all_keys:
-            c.delete(*all_keys)
-            logger.debug(f"Invalidated {len(all_keys)} cache keys for media ID {media_id}")
-    except Exception as e:
-        logger.error(f"Error invalidating media item cache: {e}")
+    logger.debug(f"Invalidating media item cache (falling back to global invalidation) for ID {media_id}")
+    invalidate_media_cache()

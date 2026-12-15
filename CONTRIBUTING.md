@@ -67,6 +67,15 @@ Here's a brief overview of how the project is organized:
 
 The backend is a [FastAPI](https://fastapi.tiangolo.com/) application written in Python. Routes live in `backend/app/routes/`, models in `backend/app/models.py`, and business logic in `backend/app/services/`.
 
+After making your changes, use the test suite to ensure no existing functionality has been broken. You can run the tests using:
+```bash
+# Linux / macOS
+./venv/bin/python -m unittest discover tests
+
+# Windows (Command Prompt)
+.\venv\Scripts\python.exe -m unittest discover tests
+```
+
 > [!TIP]
 > If you're using Docker for development, rebuild the container after making changes:
 > ```bash
@@ -158,7 +167,7 @@ Want to add a new color scheme? Here's how.
 
 4. **Test it!** Select your theme from the theme picker in the Admin Panel and make sure things look right. Check at least the homepage, a media page, and the admin panel.
 
-When creating your PR, please include at least one screenshot. The homepage is a good choice since it showcases many different elements.
+When creating your PR, please include at least one screenshot. A screenshot of the `/theme-preview` page (`http://127.0.0.1:8000/theme-preview`) is mandatory.
 
 ### Updating an Existing Theme
 

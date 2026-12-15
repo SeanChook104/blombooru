@@ -1,14 +1,17 @@
 <div align="center">
 
-<img width="830" alt="Blombooru Banner" src=".github/images/Blombooru_Banner.png" />
+<img width="830" alt="Blombooru Banner" src=".github/images/Blombooru_Banner.webp" />
   
-![Python Version](https://img.shields.io/badge/Python-3.10%2B-blue?style=flat-square&logo=python&logoColor=white)
-![FastAPI](https://img.shields.io/badge/FastAPI-005571?style=flat-square&logo=fastapi)
-![Redis](https://img.shields.io/badge/Redis-7+-FF4235?style=flat-square&logo=redis&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-2F6792?style=flat-square&logo=postgresql&logoColor=white)
-![TailwindCSS](https://img.shields.io/badge/Tailwind_CSS-38B2AC?style=flat-square&logo=tailwind-css&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-ready-blue?style=flat-square&logo=docker&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=fff)
+![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&logo=javascript&logoColor=000)
+![FastAPI](https://img.shields.io/badge/FastAPI-009485.svg?style=flat-square&logo=fastapi&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-%23316192.svg?style=flat-square&logo=postgresql&logoColor=white)
+![Redis](https://img.shields.io/badge/Redis-%23DD0031.svg?style=flat-square&logo=redis&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-%2338B2AC.svg?style=flat-square&logo=tailwind-css&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=fff)
 ![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)
+[![Discord](https://img.shields.io/badge/Discord-%235865F2.svg?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/ywpaZh4tHx)
+
 
 <a href="./README.md">English</a> • <a href="./README_RU.md">Русский</a> • **简体中文** • <a href="./README_SV.md">Svenska</a>
 
@@ -22,22 +25,7 @@ Blombooru 是 Danbooru 和 Gelbooru 等图库站（Booru）的私密、单用户
 > 本地化翻译为简体中文: @2455DD  
 > 最后更新于2026年2月23日
 
-<details>
-<summary>查看截图</summary>
-
-**首页**
-<img width="1920" alt="首页" src=".github/images/Gallery.png" />
-
-**媒体查看页**
-<img width="1920" alt="媒体查看页" src=".github/images/Media.png" />
-
-**媒体共享页**
-<img width="1920" alt="媒体共享页" src=".github/images/Shared.png" />
-
-**管理面板**
-<img width="1920" alt="管理面板" src=".github/images/Admin_Panel.png" />
-
-</details>
+**[查看截图](docs/Gallery.md)**
 
 ## 目录
 
@@ -243,8 +231,6 @@ docker compose -f docker-compose.dev.yml up --build -d
 
     ```env
     APP_PORT=8000
-    POSTGRES_PORT=5432
-    REDIS_PORT=6379
     POSTGRES_PASSWORD=your_secure_password_here
     # ... other settings
     ```
@@ -253,8 +239,6 @@ docker compose -f docker-compose.dev.yml up --build -d
 
     ```env
     APP_PORT=8001
-    POSTGRES_PORT=5433
-    REDIS_PORT=6380
     POSTGRES_PASSWORD=different_secure_password
     # ... other settings
     ```
@@ -436,7 +420,7 @@ docker compose -f docker-compose.dev.yml up --build -d
 
 #### 1. CSV 导入
 
-您可以使用由 DraconicDragon 编写的[此脚本](https://github.com/DraconicDragon/danbooru-e621-tag-list-processor)来爬取自己的列表，或者使用来自 [此处](https://civitai.com/models/950325/danboorue621-autocomplete-tag-lists-incl-aliases-krita-ai-support) 或 [此处](https://github.com/DraconicDragon/dbr-e621-lists-archive/tree/main/tag-lists/danbooru) 的预爬取列表。
+您可以使用由 DraconicDragon 编写的[此脚本](https://github.com/DraconicDragon/danbooru-e621-tag-list-processor)来爬取自己的列表，或者使用来自 [此处](https://github.com/DraconicDragon/dbr-e621-lists-archive/tree/main/tag-lists/danbooru) 的最新预爬取列表。
 
 > [!IMPORTANT]
 > 请确保您的 CSV 列表符合下文“从 CSV 导入标签”部分指定的格式。目前，仅由上述脚本生成或在链接存档中找到的“Danbooru”风格 CSV 列表完全兼容。

@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from sqlalchemy import desc
@@ -103,49 +102,69 @@ class SharedTagService:
         
         return local_tags
     
-    def autocomplete_merged(self, query: str, limit: int = 50) -> List[Dict[str, Any]]:
+    def autocomplete_merged(self, query: str, limit: int = 50, rating: Optional[str] = None) -> List[Dict[str, Any]]:
         """Get autocomplete suggestions from both databases"""
-        from sqlalchemy import case
+        from sqlalchemy import case, desc, func
 
         from ..models import Tag, TagAlias
+        from ..utils.tag_utils import apply_tag_rating_filter
         
         results = []
         seen_names = set()
+        q_lower = query.strip().lower()
+        if not q_lower:
+            return []
         
         # Check local alias first
-        alias = self.local_db.query(TagAlias).filter(
-            TagAlias.alias_name.ilike(query)
-        ).first()
+        alias_query = self.local_db.query(TagAlias).join(
+            Tag, TagAlias.target_tag_id == Tag.id
+        ).filter(
+            TagAlias.alias_name.ilike(q_lower)
+        )
+        alias_query = apply_tag_rating_filter(alias_query, rating)
+        alias = alias_query.first()
         
         if alias:
             target_tag = self.local_db.query(Tag).filter(Tag.id == alias.target_tag_id).first()
             if target_tag:
                 results.append({
+                    "id": target_tag.id,
                     "name": target_tag.name,
                     "category": target_tag.category,
                     "count": target_tag.post_count,
+                    "rating": target_tag.rating.value if target_tag.rating else "none",
                     "is_alias": True,
-                    "alias_name": query.lower(),
+                    "alias_name": q_lower,
                     "source": "local"
                 })
                 seen_names.add(target_tag.name)
         
         # Query local tags
         priority = case(
-            (Tag.name.ilike(f"{query}%"), 1),
-            else_=2
+            (func.lower(Tag.name) == q_lower, 1),
+            (Tag.name.ilike(f"{q_lower}%"), 2),
+            else_=3
         )
         
-        local_tags = self.local_db.query(Tag).filter(
-            Tag.name.ilike(f"%{query}%")
-        ).order_by(priority, desc(Tag.post_count)).limit(limit).all()
+        local_tags_query = self.local_db.query(Tag).filter(
+            Tag.name.ilike(f"%{q_lower}%")
+        )
+        local_tags_query = apply_tag_rating_filter(local_tags_query, rating)
+        local_tags = local_tags_query.order_by(
+            priority,
+            desc(Tag.post_count),
+            func.length(Tag.name),
+            Tag.name
+        ).limit(limit).all()
         
         for tag in local_tags:
             if tag.name not in seen_names:
                 results.append({
+                    "id": tag.id,
                     "name": tag.name, 
                     "category": tag.category, 
                     "count": tag.post_count,
+                    "rating": tag.rating.value if tag.rating else "none",
                     "source": "local"
                 })
                 seen_names.add(tag.name)
@@ -157,9 +176,9 @@ class SharedTagService:
             remaining = limit - len(results)
             
             # Check shared aliases
-            if query.lower() not in [r.get("alias_name", "") for r in results]:
+            if q_lower not in [r.get("alias_name", "") for r in results]:
                 shared_alias = self.shared_db.query(SharedTagAlias).filter(
-                    SharedTagAlias.alias_name.ilike(query)
+                    SharedTagAlias.alias_name.ilike(q_lower)
                 ).first()
                 
                 if shared_alias:
@@ -172,14 +191,24 @@ class SharedTagService:
                             "category": shared_target.category.value if hasattr(shared_target.category, 'value') else shared_target.category,
                             "count": 0,
                             "is_alias": True,
-                            "alias_name": query.lower(),
+                            "alias_name": q_lower,
                             "source": "shared"
                         })
                         seen_names.add(shared_target.name)
             
+            shared_priority = case(
+                (func.lower(SharedTag.name) == q_lower, 1),
+                (SharedTag.name.ilike(f"{q_lower}%"), 2),
+                else_=3
+            )
+            
             shared_tags = self.shared_db.query(SharedTag).filter(
-                SharedTag.name.ilike(f"%{query}%"),
+                SharedTag.name.ilike(f"%{q_lower}%"),
                 ~SharedTag.name.in_(seen_names) if seen_names else True
+            ).order_by(
+                shared_priority,
+                func.length(SharedTag.name),
+                SharedTag.name
             ).limit(remaining).all()
             
             for st in shared_tags:
@@ -321,9 +350,9 @@ class SharedTagService:
                 batch = self.shared_db.query(SharedTagAlias).offset(offset).limit(BATCH_SIZE).all()
                 
                 for sa in batch:
-                    if sa.alias_name not in local_alias_names:
+                    if sa.alias_name not in local_alias_names and sa.alias_name not in local_tag_map:
                         target_name = shared_tag_id_to_name.get(sa.target_tag_id)
-                        if target_name and target_name in local_tag_map:
+                        if target_name and target_name in local_tag_map and sa.alias_name != target_name:
                             new_aliases.append(TagAlias(
                                 alias_name=sa.alias_name,
                                 target_tag_id=local_tag_map[target_name]
@@ -392,9 +421,9 @@ class SharedTagService:
                 batch = self.local_db.query(TagAlias).offset(offset).limit(BATCH_SIZE).all()
                 
                 for la in batch:
-                    if la.alias_name not in shared_alias_names:
+                    if la.alias_name not in shared_alias_names and la.alias_name not in shared_tag_map:
                         target_name = local_tag_id_to_name.get(la.target_tag_id)
-                        if target_name and target_name in shared_tag_map:
+                        if target_name and target_name in shared_tag_map and la.alias_name != target_name:
                             new_shared_aliases.append(SharedTagAlias(
                                 alias_name=la.alias_name,
                                 target_tag_id=shared_tag_map[target_name]

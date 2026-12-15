@@ -33,9 +33,9 @@ def parse_aliases(aliases_str: str) -> List[str]:
     """Parse comma-separated aliases"""
     if not aliases_str or aliases_str.strip() == '':
         return []
-    
+
     aliases_str = aliases_str.strip('"\'')
-    
+
     return [tag.strip() for tag in aliases_str.split(',') if tag.strip()]
 
 
@@ -96,66 +96,15 @@ def _tags_to_merge_for_aliases(
     return sources
 
 
-def _merge_source_tags_into_canonical(
-    db: Session,
-    canonical: Tag,
-    sources: List[Tag],
-    *,
-    register_aliases: bool = True,
-) -> List[str]:
-    """Retag media from sources onto canonical, optionally register source names as aliases, delete sources."""
-    if not sources:
-        return []
-
-    merged_names = []
+def _merge_source_tags_into_canonical(db, canonical, sources):
+    """Retain fork multi-merge behavior while preserving upstream implication metadata."""
+    from .admin.tags import merge_tag_data, MergeTagRequest
+    merged = []
     for source in sources:
-        media_rows = db.execute(
-            select(blombooru_media_tags.c.media_id).where(
-                blombooru_media_tags.c.tag_id == source.id
-            )
-        ).fetchall()
-
-        for (media_id,) in media_rows:
-            has_canonical = db.execute(
-                select(blombooru_media_tags.c.media_id).where(
-                    blombooru_media_tags.c.media_id == media_id,
-                    blombooru_media_tags.c.tag_id == canonical.id,
-                )
-            ).first()
-            if not has_canonical:
-                db.execute(
-                    insert(blombooru_media_tags).values(
-                        media_id=media_id, tag_id=canonical.id
-                    )
-                )
-            db.execute(
-                delete(blombooru_media_tags).where(
-                    blombooru_media_tags.c.media_id == media_id,
-                    blombooru_media_tags.c.tag_id == source.id,
-                )
-            )
-
-        if register_aliases and source.name != canonical.name:
-            existing_alias = db.query(TagAlias).filter(
-                TagAlias.alias_name == source.name
-            ).first()
-            if not existing_alias:
-                db.add(
-                    TagAlias(
-                        alias_name=source.name,
-                        target_tag_id=canonical.id,
-                    )
-                )
-            elif existing_alias.target_tag_id != canonical.id:
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"Alias '{source.name}' already belongs to another tag",
-                )
-
-        merged_names.append(source.name)
-        db.delete(source)
-
-    return merged_names
+        name = source.name
+        merge_tag_data(source.id, MergeTagRequest(target_tag_name=canonical.name), db, commit=False)
+        merged.append(name)
+    return merged
 
 
 class AliasesUpdate(BaseModel):
@@ -174,38 +123,38 @@ async def import_tags_csv(
     db: Session = Depends(get_db)
 ):
     """Import tags from CSV file"""
-    
+
     if not file.filename.endswith('.csv'):
         raise HTTPException(status_code=400, detail="File must be a CSV")
-    
+
     try:
         content = await file.read()
         csv_text = content.decode('utf-8')
         csv_reader = csv.reader(io.StringIO(csv_text))
-        
+
         stats = {
             "tags_created": 0,
             "tags_updated": 0,
             "aliases_created": 0,
             "errors": []
         }
-        
+
         for row_num, row in enumerate(csv_reader, 1):
             try:
                 if len(row) < 4:
                     stats["errors"].append(f"Row {row_num}: Invalid format (expected 4 columns)")
                     continue
-                
+
                 tag_name = row[0].strip().lower()
                 category = parse_tag_category(row[1].strip())
                 # Skip row[2] (usage count)
                 aliases_str = row[3].strip()
-                
+
                 if not tag_name:
                     continue
-                
+
                 tag = db.query(Tag).filter(Tag.name == tag_name).first()
-                
+
                 if tag:
                     if tag.category != category:
                         tag.category = category
@@ -219,16 +168,16 @@ async def import_tags_csv(
                     db.add(tag)
                     db.flush()  # Get the ID
                     stats["tags_created"] += 1
-                
+
                 alias_names = parse_aliases(aliases_str)
-                
+
                 for alias_name in alias_names:
                     alias_name = alias_name.lower()
-                    
+
                     existing_alias = db.query(TagAlias).filter(
                         TagAlias.alias_name == alias_name
                     ).first()
-                    
+
                     if not existing_alias:
                         alias = TagAlias(
                             alias_name=alias_name,
@@ -236,19 +185,19 @@ async def import_tags_csv(
                         )
                         db.add(alias)
                         stats["aliases_created"] += 1
-                
+
             except Exception as e:
                 stats["errors"].append(f"Row {row_num}: {str(e)}")
                 continue
-        
+
         db.commit()
         invalidate_tag_cache()
-        
+
         return {
             "success": True,
             "stats": stats
         }
-        
+
     except Exception as e:
         db.rollback()
         raise HTTPException(status_code=500, detail=safe_error_detail("Failed to import CSV", e))
@@ -261,15 +210,15 @@ async def get_tag_stats(
     db: Session = Depends(get_db)
 ):
     """Get tag statistics"""
-    
+
     total_tags = db.query(func.count(Tag.id)).scalar()
     total_aliases = db.query(func.count(TagAlias.id)).scalar()
-    
+
     category_counts = db.query(
         Tag.category,
         func.count(Tag.id)
     ).group_by(Tag.category).all()
-    
+
     return {
         "total_tags": total_tags or 0,
         "total_aliases": total_aliases or 0,
@@ -285,19 +234,19 @@ async def clear_all_tags(
     db: Session = Depends(get_db)
 ):
     """Clear all tags from database (dangerous!)"""
-    
+
     if not confirm:
         raise HTTPException(
-            status_code=400, 
+            status_code=400,
             detail="Must confirm deletion by setting confirm=true"
         )
-    
+
     try:
         db.query(TagAlias).delete()
         db.query(Tag).delete()
         db.commit()
         invalidate_tag_cache()
-        
+
         # Also clear shared database if enabled
         from ..config import settings
         if settings.SHARED_TAGS_ENABLED:
@@ -315,7 +264,7 @@ async def clear_all_tags(
                             next(shared_db_gen, None)
                         except StopIteration:
                             pass
-        
+
         return {"success": True, "message": "All tags cleared"}
     except Exception as e:
         db.rollback()
@@ -331,20 +280,20 @@ async def search_tags(
     db: Session = Depends(get_db)
 ):
     """Search tags for management"""
-    
+
     query = db.query(Tag)
-    
+
     if q:
         query = query.filter(Tag.name.ilike(f"%{q}%"))
-    
+
     tags = query.order_by(Tag.post_count.desc()).limit(limit).all()
-    
+
     results = []
     for tag in tags:
         aliases = db.query(TagAlias).filter(
             TagAlias.target_tag_id == tag.id
         ).all()
-        
+
         results.append({
             "id": tag.id,
             "name": tag.name,
@@ -352,7 +301,7 @@ async def search_tags(
             "post_count": tag.post_count,
             "aliases": [a.alias_name for a in aliases]
         })
-    
+
     return results
 
 
@@ -444,7 +393,7 @@ async def update_tag_aliases(
 
         sources_to_merge = _tags_to_merge_for_aliases(db, tag, alias_names)
         merged = _merge_source_tags_into_canonical(
-            db, tag, sources_to_merge, register_aliases=False
+            db, tag, sources_to_merge
         )
 
         db.flush()
@@ -478,19 +427,19 @@ async def delete_tag(
     db: Session = Depends(get_db)
 ):
     """Delete a specific tag"""
-    
+
     tag = db.query(Tag).filter(Tag.id == tag_id).first()
-    
+
     if not tag:
         raise HTTPException(status_code=404, detail="Tag not found")
-    
+
     tag_name = tag.name  # Save name before deletion
-    
+
     try:
         db.delete(tag)
         db.commit()
         invalidate_tag_cache()
-        
+
         # Also delete from shared database if enabled
         from ..config import settings
         if settings.SHARED_TAGS_ENABLED:
@@ -508,7 +457,7 @@ async def delete_tag(
                             next(shared_db_gen, None)
                         except StopIteration:
                             pass
-        
+
         return {"success": True, "tag_name": tag_name, "message": f"Tag '{tag_name}' deleted"}
     except Exception as e:
         db.rollback()

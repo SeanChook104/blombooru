@@ -2,10 +2,12 @@ import re
 import time
 from typing import Any, Dict, List, Optional
 from urllib.parse import parse_qs, urlparse
+import html
 
 import requests
 
-from .base import BooruClient
+from .base import (BooruAuthenticationError, BooruClient, BooruNotFoundError,
+                   BooruRateLimitError, parse_booru_date)
 from .types import BooruPost, BooruTag
 from ...utils.logger import logger
 
@@ -31,13 +33,21 @@ class GelbooruClient(BooruClient):
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
         self.user_id = user_id
+
+        # Don't leak auth params to image URLs.
+        self._auth_params = {}
+        if api_key and user_id:
+            self._auth_params = {"api_key": api_key, "user_id": user_id}
+
         self.session = requests.Session()
         self.session.headers.update({
             "User-Agent": "Blombooru/1.0 (booru-import)",
-            "Accept": "application/json",
+            "Referer": f"{self.base_url}/",
         })
-        if api_key and user_id:
-            self.session.params = {"api_key": api_key, "user_id": user_id}
+        from ...config import settings
+        proxies = settings.get_booru_proxies()
+        if proxies:
+            self.session.proxies.update(proxies)
 
     @classmethod
     def can_handle_url(cls, url: str) -> bool:
@@ -65,27 +75,46 @@ class GelbooruClient(BooruClient):
 
     def _request_with_retry(self, url: str, params: Optional[Dict[str, Any]] = None) -> Any:
         """Make a GET request with basic retry/backoff for rate limits."""
+        merged_params = {**self._auth_params, **(params or {})}
         last_error = None
         for attempt in range(self.MAX_RETRIES + 1):
             try:
-                response = self.session.get(url, params=params, timeout=15)
+                response = self.session.get(url, params=merged_params, timeout=(5, 10))
                 
                 if response.status_code == 429:
                     # Back off when rate-limited
                     if attempt < self.MAX_RETRIES:
                         time.sleep(self.RETRY_DELAY * (attempt + 1))
                         continue
-                    raise Exception("Rate limited by booru API")
+                    raise BooruRateLimitError("Rate limited by booru API")
 
                 if response.status_code == 404:
-                    raise Exception("Post not found")
+                    raise BooruNotFoundError("Post not found")
+
+                if response.status_code in (401, 403):
+                    logger.warning(
+                        f"Booru request rejected with HTTP {response.status_code} by {self.api_base_url} "
+                        f"(credentials sent: {bool(self._auth_params)})"
+                    )
+                    raise BooruAuthenticationError("admin.media_management.booru_import.error_access_denied_403")
 
                 response.raise_for_status()
 
-                if not response.text.strip():
+                text = response.text.strip()
+                if not text:
                     raise Exception("Empty response from API")
 
-                data = response.json()
+                try:
+                    data = response.json()
+                except ValueError:
+                    lowered = text[:300].lower()
+                    if "authentication" in lowered or "api key" in lowered or "login" in lowered:
+                        logger.warning(
+                            f"Booru request rejected as unauthenticated by {self.api_base_url}: "
+                            f"{self._redact(text[:200])} (credentials sent: {bool(self._auth_params)})"
+                        )
+                        raise BooruAuthenticationError("admin.media_management.booru_import.error_access_denied_403")
+                    raise Exception(f"Unexpected non-JSON response from booru: {self._redact(text[:200])}")
                 if isinstance(data, list):
                     if not data:
                         return [] 
@@ -95,13 +124,15 @@ class GelbooruClient(BooruClient):
                 
                 return data
 
+            except requests.ConnectionError as e:
+                raise Exception(f"Failed to connect to booru API: {self._redact(e)}")
             except requests.RequestException as e:
                 last_error = e
                 if attempt < self.MAX_RETRIES:
                     time.sleep(self.RETRY_DELAY * (attempt + 1))
                     continue
 
-        raise Exception(f"Failed to fetch from booru after {self.MAX_RETRIES + 1} attempts: {last_error}")
+        raise Exception(f"Failed to fetch from booru after {self.MAX_RETRIES + 1} attempts: {self._redact(last_error)}")
 
     def _parse_tags_from_post(self, data: dict) -> List[BooruTag]:
         """
@@ -114,7 +145,7 @@ class GelbooruClient(BooruClient):
         
         if tag_string:
             for tag_name in tag_string.split():
-                tag_name = tag_name.strip()
+                tag_name = html.unescape(tag_name.strip())
                 if tag_name:
                     tags.append(BooruTag(name=tag_name, category="general"))
         
@@ -140,7 +171,7 @@ class GelbooruClient(BooruClient):
         return f"gelbooru_{data.get('id', 'unknown')}"
 
     def fetch_post(self, post_id: int) -> BooruPost:
-        url = f"{self.base_url}/index.php"
+        url = f"{self.api_base_url}/index.php"
         params = {
             "page": "dapi",
             "s": "post",
@@ -151,7 +182,7 @@ class GelbooruClient(BooruClient):
 
         data_list = self._request_with_retry(url, params=params)
         if not data_list:
-            raise Exception("Post not found")
+            raise BooruNotFoundError("Post not found")
         
         if isinstance(data_list, list):
             data = data_list[0]
@@ -160,7 +191,7 @@ class GelbooruClient(BooruClient):
 
         tags = self._parse_tags_from_post(data)
         rating = self._map_rating(data.get("rating"))
-        source = data.get("source", "") or ""
+        source = html.unescape(data.get("source", "") or "")
 
         file_url = data.get("file_url") or data.get("image")
         
@@ -191,11 +222,13 @@ class GelbooruClient(BooruClient):
             file_size=0,
             score=int(data.get("score") or 0),
             booru_url=f"{self.base_url}/index.php?page=post&s=view&id={data.get('id', post_id)}",
+            # Fall back to 'change' (last-modified timestamp) when 'created_at' is absent or invalid on Gelbooru v0.2 instances
+            uploaded_at=parse_booru_date(data.get("created_at")) or parse_booru_date(data.get("change")),
         )
 
     def search_posts(self, tags: str = "", page: int = 1, limit: int = 20) -> List[BooruPost]:
         """Search posts by tags."""
-        url = f"{self.base_url}/index.php"
+        url = f"{self.api_base_url}/index.php"
         params = {
             "page": "dapi", 
             "s": "post", 
@@ -234,7 +267,7 @@ class GelbooruClient(BooruClient):
                     id=data.get("id", 0),
                     tags=tags_list,
                     rating=self._map_rating(data.get("rating")),
-                    source=data.get("source", "") or "",
+                    source=html.unescape(data.get("source", "") or ""),
                     file_url=file_url,
                     preview_url=preview_url,
                     filename=self._get_filename(data),
@@ -243,6 +276,7 @@ class GelbooruClient(BooruClient):
                     file_size=0,
                     score=int(data.get("score") or 0),
                     booru_url=f"{self.base_url}/index.php?page=post&s=view&id={data.get('id', 0)}",
+                    uploaded_at=parse_booru_date(data.get("created_at")) or parse_booru_date(data.get("change")),
                 )
                 results.append(post)
             except Exception as e:

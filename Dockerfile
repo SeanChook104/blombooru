@@ -11,14 +11,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libmagic1 file git \
   && rm -rf /var/lib/apt/lists/*
 
-COPY requirements.txt ./requirements.txt
+ARG REQUIREMENTS_FILE=requirements.txt
+COPY ${REQUIREMENTS_FILE} ./requirements.txt
 RUN python -m pip install --upgrade pip && \
     pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
 RUN useradd -m appuser && \
-    mkdir -p /app/media/original /app/media/thumbnails /app/data && \
+    mkdir -p /app/media/original /app/media/thumbnails /app/data /app/data/models && \
     chown -R appuser:appuser /app
 
 USER appuser
@@ -31,6 +32,7 @@ EXPOSE ${UVICORN_PORT}
 ENV APP_MODULE=backend.app.main:app \
     UVICORN_HOST=0.0.0.0 \
     UVICORN_PORT=${UVICORN_PORT} \
-    BUILD_ENV=${BUILD_ENV}
+    BUILD_ENV=${BUILD_ENV} \
+    HF_HOME=/app/data/models
 
 CMD ["sh", "-c", "uvicorn ${APP_MODULE} --host ${UVICORN_HOST} --port ${UVICORN_PORT} --workers ${UVICORN_WORKERS:-1}"]

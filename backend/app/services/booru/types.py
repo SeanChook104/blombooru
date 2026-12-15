@@ -6,6 +6,9 @@ class BooruTag:
     """A tag from an external booru."""
     name: str
     category: str  # general, artist, character, copyright, meta
+    is_new: bool = True
+    rating: str = "none"
+    id: Optional[int] = None
 
 @dataclass
 class BooruPost:
@@ -22,3 +25,5 @@ class BooruPost:
     file_size: int = 0
     score: int = 0
     booru_url: str = ""
+    description: Optional[str] = None
+    uploaded_at: Optional[str] = None

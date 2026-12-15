@@ -5,16 +5,17 @@ from typing import List, Optional, Set, Union
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
-from sqlalchemy import and_, asc, case, desc, exists, func, or_
+from sqlalchemy import asc, case, desc, func, or_
 from sqlalchemy.orm import Session, load_only, selectinload
 
 from ..auth import verify_api_key
 from ..config import settings
 from ..database import get_db
-from ..models import (Album, ApiKey, Media, Tag, TagAlias, TagCategoryEnum,
+from ..enums import RATING_TO_SHORTHAND_MAP
+from ..models import (Album, Media, Tag, TagAlias, TagCategoryEnum,
                       User, blombooru_album_hierarchy, blombooru_album_media,
                       blombooru_media_tags)
-from ..utils.cache import cache_response, invalidate_cache
+from ..utils.cache import cache_response
 from ..utils.search_parser import apply_search_criteria, parse_search_query
 
 # --- AUTHENTICATION ---
@@ -31,6 +32,7 @@ async def get_optional_current_user(
 ) -> Optional[User]:
     """Resolves the user from credentials if present, else None."""
     user = None
+    resolved_key: Optional[str] = None
     
     # 1. Bearer Token
     if authorization:
@@ -38,8 +40,12 @@ async def get_optional_current_user(
             token = authorization[7:]
             if token.startswith("blom_"):
                 user = verify_api_key(db, token)
+                if user:
+                    resolved_key = token
         elif authorization.startswith("blom_"):
             user = verify_api_key(db, authorization)
+            if user:
+                resolved_key = authorization
     
     # 2. Basic Auth
     if not user and credentials:
@@ -48,12 +54,16 @@ async def get_optional_current_user(
             user = verify_api_key(db, potential_key)
             if user and credentials.username and credentials.username != user.username:
                 user = None
+            if user:
+                resolved_key = potential_key
     
     # 3. Query Params
     if not user and api_key:
         user = verify_api_key(db, api_key)
         if user and login and login != user.username:
             user = None
+        if user:
+            resolved_key = api_key
             
     # 4. Cookie (Session)
     if not user:
@@ -64,6 +74,8 @@ async def get_optional_current_user(
                 user = get_current_user(token=admin_token, admin_token=admin_token, db=db)
             except Exception:
                 pass
+
+    request.state.resolved_api_key = resolved_key
 
     return user
 
@@ -88,7 +100,6 @@ router = APIRouter(
 
 # --- MODULE-LEVEL CONSTANTS ---
 
-RATING_MAP = {"safe": "s", "questionable": "q", "explicit": "e"}
 CATEGORY_MAP = {"general": 0, "artist": 1, "copyright": 3, "series": 3, "character": 4, "meta": 5}
 TAG_WORD_SPLIT_PATTERN = re.compile(r'[_\-]')
 
@@ -171,19 +182,20 @@ def get_flattened_media_ids(db: Session, root_album_id: int) -> List[int]:
     
     return sorted(r[0] for r in results)
 
-def format_media_response(media: Media, base_url: str) -> dict:
-    """
-    Formats a Media object into a Danbooru v2 compatible JSON dictionary.
-    """
+def format_media_response(media: Media, base_url: str, auth_key: Optional[str] = None) -> dict:
+    """Formats a Media object into a Danbooru v2 compatible JSON dictionary."""
     # Handle enum value or string representation
     r_val = media.rating.value if hasattr(media.rating, 'value') else str(media.rating)
-    rating = RATING_MAP.get(r_val, "q")
+    rating = RATING_TO_SHORTHAND_MAP.get(r_val, "q")
 
     # Generate URLs
     media_id = media.id
-    file_url = f"{base_url}/api/media/{media_id}/file"
+    key_suffix = f"?api_key={auth_key}" if (auth_key and settings.REQUIRE_AUTH) else ""
+    file_url = f"{base_url}/api/media/{media_id}/file{key_suffix}"
     has_thumb = bool(media.thumbnail_path)
-    preview_url = f"{base_url}/api/media/{media_id}/thumbnail" if has_thumb else file_url
+    preview_url = (
+        f"{base_url}/api/media/{media_id}/thumbnail{key_suffix}" if has_thumb else file_url
+    )
     
     file_ext = Path(media.filename).suffix.lstrip('.') if media.filename else "jpg"
     uploaded_at = media.uploaded_at.isoformat(timespec='milliseconds') if media.uploaded_at else None
@@ -210,7 +222,7 @@ def format_media_response(media: Media, base_url: str) -> dict:
 
     # A. Thumbnail
     if has_thumb:
-        variants.append({"type": "180x180", "url": preview_url, "width": 180, "height": 180, "file_ext": "jpg"})
+        variants.append({"type": "180x180", "url": preview_url, "width": 180, "height": 180, "file_ext": "webp"})
 
     # B. Sample
     variants.append({"type": "sample", "url": file_url, "width": width, "height": height, "file_ext": file_ext})
@@ -336,7 +348,8 @@ async def get_posts_json(
     media_list = query.offset(offset).limit(limit).all()
     
     base_url = get_base_url(request)
-    return [format_media_response(m, base_url) for m in media_list]
+    auth_key = getattr(request.state, "resolved_api_key", None)
+    return [format_media_response(m, base_url, auth_key=auth_key) for m in media_list]
 
 @router.get("/posts/{post_id}.json")
 @router.get("/posts/{post_id}")
@@ -356,8 +369,9 @@ async def get_post_json(
     
     if not media:
         raise HTTPException(status_code=404, detail="Post not found")
-        
-    return format_media_response(media, get_base_url(request))
+
+    auth_key = getattr(request.state, "resolved_api_key", None)
+    return format_media_response(media, get_base_url(request), auth_key=auth_key)
 
 @router.get("/users.json")
 @cache_response(expire=3600, key_prefix="danbooru")
@@ -526,19 +540,29 @@ async def get_related_tag_json(
     query_post_count = query_tag.post_count
     
     # Helper to format tag into Danbooru-compatible object
-    def format_tag_object(tag: Tag) -> dict:
-        c_val = tag.category.value if hasattr(tag.category, 'value') else str(tag.category)
+    def format_tag_object(tag) -> dict:
+        if hasattr(tag, 'category'):
+            c_val = tag.category.value if hasattr(tag.category, 'value') else str(tag.category)
+            name = tag.name
+            tag_id = tag.id
+            post_count = tag.post_count
+            created_at = tag.created_at.isoformat(timespec='milliseconds') if getattr(tag, 'created_at', None) else None
+        else:
+            c_val = str(tag.get('category', 'general'))
+            name = tag.get('name', '')
+            tag_id = tag.get('id', 0)
+            post_count = tag.get('post_count', 0)
+            created_at = None
         category_id = CATEGORY_MAP.get(c_val.lower(), 0)
-        created_at = tag.created_at.isoformat(timespec='milliseconds') if tag.created_at else None
         return {
-            "id": tag.id,
-            "name": tag.name,
-            "post_count": tag.post_count,
+            "id": tag_id,
+            "name": name,
+            "post_count": post_count,
             "category": category_id,
             "created_at": created_at,
             "updated_at": created_at,
             "is_deprecated": False,
-            "words": TAG_WORD_SPLIT_PATTERN.split(tag.name)
+            "words": TAG_WORD_SPLIT_PATTERN.split(name)
         }
     
     tag_object = format_tag_object(query_tag)
@@ -550,9 +574,30 @@ async def get_related_tag_json(
             "tag": tag_object,
             "related_tags": []
         }
+
+    # Try TF-IDF similarity index first
+    from ..services.similarity import similarity_index
+    if similarity_index.is_ready:
+        sim_results = similarity_index.get_related_tags(query_tag.id, limit=limit, category_filter=category)
+        if sim_results is not None:
+            related_tags = [
+                {
+                    "tag": format_tag_object(item),
+                    "cosine_similarity": item["cosine_similarity"],
+                    "jaccard_similarity": item["jaccard_similarity"],
+                    "overlap_coefficient": item["overlap_coefficient"],
+                    "frequency": item["frequency"]
+                }
+                for item in sim_results
+            ]
+            return {
+                "query": query,
+                "post_count": query_post_count,
+                "tag": tag_object,
+                "related_tags": related_tags
+            }
     
-    # Use table aliases for efficient self-join query
-    # This avoids an IN subquery which can be slower on large datasets
+    # Fallback to SQL self-join if index is building or tag not in index
     t1 = blombooru_media_tags.alias('t1')
     t2 = blombooru_media_tags.alias('t2')
     
@@ -638,16 +683,26 @@ async def get_autocomplete_json(
     limit: int = Query(20, ge=1, le=100),
     db: Session = Depends(get_db)
 ):
-    if not query:
+    if not query or not query.strip():
         return []
+
+    q_lower = query.strip().lower()
+
+    priority = case(
+        (func.lower(Tag.name) == q_lower, 1),
+        (Tag.name.ilike(f"{q_lower}%"), 2),
+        else_=3
+    )
 
     tags = db.query(Tag).options(
         load_only(Tag.id, Tag.name, Tag.post_count, Tag.category)
     ).filter(
-        Tag.name.ilike(f"%{query}%")
+        Tag.name.ilike(f"%{q_lower}%")
     ).order_by(
-        case((Tag.name.ilike(f"{query}%"), 1), else_=2),
-        desc(Tag.post_count)
+        priority,
+        desc(Tag.post_count),
+        func.length(Tag.name),
+        Tag.name
     ).limit(limit).all()
 
     response_type = type or "tag_query"

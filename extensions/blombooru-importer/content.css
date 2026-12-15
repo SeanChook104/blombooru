@@ -1,6 +1,10 @@
+/* Anchored bottom-left, not bottom-right: the Kemono Browser userscript
+   (and similar helpers) park a fixed button stack in the bottom-right
+   corner on Pixiv. Its size is expressed in vh and its button count
+   varies, so there is no reliable fixed offset to dodge it. */
 #blom-controls {
   position: fixed;
-  right: 16px;
+  left: 16px;
   bottom: 16px;
   z-index: 2147483646;
   display: flex;

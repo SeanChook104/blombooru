@@ -1,43 +1,32 @@
 <div align="center">
 
-<img width="830" alt="Blombooru Banner" src=".github/images/Blombooru_Banner.png" />
+<img width="830" alt="Blombooru Banner" src=".github/images/Blombooru_Banner.webp" />
   
-![Python Version](https://img.shields.io/badge/Python-3.10%2B-blue?style=flat-square&logo=python&logoColor=white)
-![FastAPI](https://img.shields.io/badge/FastAPI-005571?style=flat-square&logo=fastapi)
-![Redis](https://img.shields.io/badge/Redis-7+-FF4235?style=flat-square&logo=redis&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-2F6792?style=flat-square&logo=postgresql&logoColor=white)
-![TailwindCSS](https://img.shields.io/badge/Tailwind_CSS-38B2AC?style=flat-square&logo=tailwind-css&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-ready-blue?style=flat-square&logo=docker&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=fff)
+![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&logo=javascript&logoColor=000)
+![FastAPI](https://img.shields.io/badge/FastAPI-009485.svg?style=flat-square&logo=fastapi&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-%23316192.svg?style=flat-square&logo=postgresql&logoColor=white)
+![Redis](https://img.shields.io/badge/Redis-%23DD0031.svg?style=flat-square&logo=redis&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-%2338B2AC.svg?style=flat-square&logo=tailwind-css&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=fff)
 ![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)
+[![Discord](https://img.shields.io/badge/Discord-%235865F2.svg?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/ywpaZh4tHx)
+
 
 **English** • <a href="./README_RU.md">Русский</a> • <a href="./README_ZH_CN.md">简体中文</a> • <a href="./README_SV.md">Svenska</a>
 
-<b>Your Personal, Self-Hosted Media Tagging Tool.</b>
+<b>Your Personal, Self-Hosted Booru.</b>
 
 </div>
 
-Blombooru is a private, single-user alternative to image boorus like Danbooru and Gelbooru. It is designed for individuals who want a powerful, easy-to-use, and modern solution for organizing and tagging their personal media collections. With a focus on a clean user experience, robust administration, and easy customization, Blombooru puts you in complete control of your library.
+Blombooru is a private, single-user alternative to boorus like Danbooru and Gelbooru. It is designed for individuals who want a powerful, easy-to-use, and modern solution for organizing and tagging their personal media collections. With a focus on a clean user experience, robust administration, and easy customization, Blombooru puts you in complete control of your library.
 
-<details>
-<summary>View Screenshots</summary>
-
-**Homepage**
-<img width="1920" alt="Homepage" src=".github/images/Gallery.png" />
-
-**Media Viewer Page**
-<img width="1920" alt="Media-viewer page" src=".github/images/Media.png" />
-
-**Shared Media Page**
-<img width="1920" alt="Shared media page" src=".github/images/Shared.png" />
-
-**Admin Panel**
-<img width="1920" alt="Admin panel" src=".github/images/Admin_Panel.png" />
-
-</details>
+**[View screenshots](docs/Gallery.md)**
 
 ## Table of Contents
 
 - [Table of Contents](#table-of-contents)
+- [Fork Changes (SeanChook104)](#fork-changes-seanchook104)
 - [Key Features](#key-features)
   - [Core Functionality](#core-functionality)
   - [AI \& Automation](#ai--automation)
@@ -48,6 +37,7 @@ Blombooru is a private, single-user alternative to image boorus like Danbooru an
   - [Docker *(Recommended)*](#docker-recommended)
     - [Deployment Options](#deployment-options)
     - [Quick Start (Pre-built Image)](#quick-start-pre-built-image)
+    - [Hardware Acceleration](#hardware-acceleration)
     - [Using Pre-release Builds](#using-pre-release-builds)
     - [Development Builds (Local)](#development-builds-local)
     - [Running Multiple Instances](#running-multiple-instances)
@@ -65,22 +55,67 @@ Blombooru is a private, single-user alternative to image boorus like Danbooru an
     - [3. Filesystem Scan](#3-filesystem-scan)
     - [4. External URL Import](#4-external-url-import)
   - [Tagging \& Searching](#tagging--searching)
-    - [Basic Tags](#basic-tags)
-    - [Ranges](#ranges)
-    - [Meta Qualifiers](#meta-qualifiers)
-    - [Tag Counts](#tag-counts)
-    - [Sorting](#sorting)
   - [Sharing Media](#sharing-media)
   - [System Updater](#system-updater)
     - [How to Update](#how-to-update)
     - [Dependency Changes](#dependency-changes)
+  - [Account Recovery](#account-recovery)
   - [API \& Third-Party Apps](#api--third-party-apps)
     - [Connection Details](#connection-details)
     - [Supported Features](#supported-features)
+    - [Internal API](#internal-api)
 - [Theming](#theming)
 - [Technical Details](#technical-details)
+- [Documentation \& Community](#documentation--community)
 - [Disclaimer](#disclaimer)
 - [License](#license)
+
+## Fork Changes (SeanChook104)
+
+This is [SeanChook104's fork](https://github.com/SeanChook104/blombooru) of [mrblomblo/blombooru](https://github.com/mrblomblo/blombooru). The features below summarize this fork's commits through `c62e6bd` (December 6, 2026), checked against the current source. They describe additions to the version this fork started from; some features also exist in newer upstream versions.
+
+### Canvas Workspace
+
+Select media in the gallery or an album and choose **Open in Canvas** to arrange images, GIFs, and videos together.
+
+- Move, resize, rotate, and crop media on the canvas; pan and zoom the workspace.
+- Use **Auto Fill** to arrange media across the viewport, and the **Layers** sidebar to change stacking order.
+- Scrub and pause GIFs; scrub, mute, and set A/B playback loops for videos.
+- Open the **Canvas** navigation link to browse recent media sets with thumbnails and reopen them. Reopening the same set updates its history entry instead of creating a duplicate. History recording requires an admin session.
+
+Canvas transformations affect the workspace view, not the original media files. **History stores the selected media IDs, not a saved layout:** positions, crops, layer order, and playback settings are not restored when reopening a set.
+
+### Gallery and Selection
+
+- **Auto-paging:** Optionally load more media while scrolling in the main gallery and individual albums, with page separators. Turn it off to use normal pagination.
+- **Persistent selection:** Keep bulk selections across pages and gallery tag searches within the browser session. Individual albums keep separate selections, and select-all respects the active rating and custom filters.
+- **Layout controls:** Choose a fixed grid or justified rows in gallery and album media views, adjust thumbnail zoom from 50% to 200%, and hide or show the sidebar.
+- **Column count:** Choose Auto or 2–8 columns in gallery, album, and album-list views, limited by available screen width. Fixed-grid columns and justified rows are separate layout choices.
+- **Media badges:** Identify GIFs and videos directly on gallery thumbnails.
+
+Layout, zoom, sidebar visibility, column count, and auto-paging preferences are remembered in the browser.
+
+### Blombooru Web Importer
+
+The bundled extension at [`extensions/blombooru-importer`](extensions/blombooru-importer/README.md) expands the original Pixiv bookmark importer into a general web importer:
+
+- Right-click an image and choose **Send image to Blombooru**, then review tags and edit the source URL before uploading.
+- Import Pixiv artwork and bulk-import bookmark pages, including conversion of Pixiv ugoira animations to GIF.
+- Import individual Sankaku posts or posts from a list page.
+- Read tags from E-Hentai / ExHentai gallery pages, stripping their namespace prefixes.
+
+To install in Chrome or a compatible Chromium browser, enable **Developer mode** on the extensions page, choose **Load unpacked**, and select `extensions/blombooru-importer`. Open the extension popup, enter your Blombooru base URL and an API key from **Admin → API keys**, then save. See the [extension README](extensions/blombooru-importer/README.md) for site-specific controls.
+
+### Tags, Media, and Upload Fixes
+
+- **Tag equivalents:** In the admin tag-management panel, choose a canonical tag, edit its equivalent names, and merge duplicate tags into it. Searches match equivalent spellings, uploads resolve aliases to canonical names, and a tag-resolution API supports the importer.
+- **Artist search:** Handle both artist-category tags and names stored with an `artist:` prefix.
+- **Automatic animation tags:** Upload and booru-import paths add `animated` and `video` to videos, or `animated` and `animated_gif` to GIFs.
+- **Thumbnail regeneration:** Regenerate library thumbnails from the admin panel. Video thumbnails use a midpoint frame with a first-frame fallback.
+- **Playback controls:** The media viewer adds A/B video looping. Its GIF loop control restarts the GIF at the selected end time rather than seeking to an exact start frame; use the canvas for GIF frame scrubbing.
+- **Upload fixes:** Reset uploader state so a second submission works and improve handling of failed uploads.
+
+To run these fork changes with Docker, build from this checkout using `docker compose -f docker-compose.dev.yml up --build -d`. The upstream pre-built image referenced in the general setup instructions does not include this fork's custom commits.
 
 ## Key Features
 
@@ -88,19 +123,31 @@ Blombooru is a private, single-user alternative to image boorus like Danbooru an
 
 - **Danbooru-Style Tagging:** A familiar and powerful tagging system with categories (artist, character, copyright, etc.), tag-based searching, and negative tag exclusion.
 
+- **Tag Gallery & Management:** Browse, search, and manage your tags in a dedicated tag gallery.
+
 - **Easy Tag Database Imports:** Import custom tag lists via a simple CSV upload in the admin panel to keep your system current.
 
-- **Albums:** Organize your media into albums, which can hold both media items and other sub-albums for limitless nesting and organization.
+- **Albums:** Organize your media into albums, with support for nested sub-albums, manual sorting, and automatic album hierarchy creation from folder uploads. *Albums are Blombooru's equivalent to "pools" on other boorus!*
 
-- **Media Relations:** Link related media using parent-child relationships. Group image variations, multi-page comics, and more—keeping related content easily accessible.
+- **Media Relations & Similarity:** Link related media using parent-child relationships, or discover similar posts powered by a configurable similarity (TF-IDF) algorithm. Group image variations, multi-page comics, and more (keeping related content easily accessible).
+
+- **Markdown Descriptions:** Add rich, formatted descriptions to posts with full Markdown support.
 
 - **External Booru Import:** Seamlessly import posts from Danbooru and other booru sites (like Danbooru, Gelbooru, etc.) by simply pasting the post URL. Tags, rating, source, and media are all automatically fetched and mapped.
 
 ### AI & Automation
 
-- **AI-Friendly:** Easily view accompanying AI metadata for almost any media generated with SwarmUI, ComfyUI, A1111, and more. You can even append tags to the tag editor directly from the AI prompt.
+- **AI-Friendly:** Easily view accompanying AI metadata for media generated with SwarmUI, ComfyUI, A1111, InvokeAI, NovelAI, Fooocus, and more. You can even append tags to the tag editor directly from the AI prompt or optionally directly to the media uploader during import.
 
-- **Automatic Tagging:** Fast-track tagging with the WDv3 Auto Tagger integration, which analyzes images and suggests accurate tags with a single click.
+- **Automatic Tagging:** Fast-track tagging with the WDv3 or PixAI Auto Tagger integration, which analyzes images and suggests accurate tags with a single click. Supports optional Nvidia GPU acceleration for lightning-fast batch processing.
+
+- **Sidecar Metadata:** Automatically imports metadata from sidecar files, perfect for those who use external downloaders such as gallery-dl or imgbrd-grabber.
+
+- **Tag Implications:** Define relationships between tags. When a target tag (or set of tags) is applied to a media item, the implied tags are automatically added as well.
+
+- **Tag Aliases:** Define aliases for tags to keep your tag list clean and organized. Using an alias will automatically apply the target tag instead.
+
+- **Automatic Tags by Media Type:** Automatically add pre-configured tags to each upload queue item based on its media type (Image, GIF, or Video).
 
 ### Security & Sharing
 
@@ -110,19 +157,35 @@ Blombooru is a private, single-user alternative to image boorus like Danbooru an
 
 - **Secure Media Sharing:** Generate unique, persistent links to share specific media. Shared items are presented in a stripped-down, secure view with optional sharing of AI metadata.
 
+- **Thumbnail Blurring:** Optionally blur explicit thumbnails across gallery and media views for safe browsing.
+
+- **API Key Management:** Generate and manage scoped (read/write/admin-level) API keys for scripts and third-party tools.
+
 ### Customization & Theming
 
 - **Modern & Responsive UI:** Built with Tailwind CSS for a beautiful and consistent experience on both desktop and mobile devices.
 
-- **Highly Customizable Theming:** Tailor the look and feel using simple CSS variables. Drop new `.css` files into the `themes` folder, register them in `themes.py`, and restart.
+- **Highly Customizable Theming:** Tailor the look and feel using simple CSS variables. Create, edit, import, and export custom themes directly in the Admin Panel.
 
 - **Many Themes to Choose From:** Blombooru comes with the four Catppuccin color palettes, Gruvbox light & dark, Everforest light & dark, OLED, and more!
 
+- **Customizable Shortcuts:** Fully rebindable keyboard shortcuts with an in-app keybinding editor for quick navigation.
+
+- **Multi-Language Support:** Translated interface available in several languages.
+
 ### Flexibility & Integration
 
-- **Flexible Media Uploads:** Add media via drag-and-drop, by importing a compressed archive, or by placing files in the storage directory and pressing "Scan for Untracked Media."
+- **SOCKS5/HTTP Proxy Support:** Configure a SOCKS5 or HTTP proxy through the Admin Panel to download external media through it. Perfect for accessing region-restricted content or for privacy reasons.
 
-- **User-Friendly Onboarding:** A simple first-time setup process to configure your admin account, database connection, and branding.
+- **Flexible Media Uploads:** Add media via drag-and-drop, compressed archives, filesystem scans, external booru- or direct media URL imports, or batch lists of URLs.
+
+- **On-The-Fly Tag Creation:** If a tag you want to add doesn't exist yet, you can create it on-the-fly directly from any tag input without needing to touch the Admin Panel.
+
+- **Thumbnail Management:** Easily repair broken or missing thumbnails from the Admin Panel. You can generate missing thumbnails or completely re-generate all thumbnails for large libraries.
+
+- **Backup & Restore:** Create full or partial backups (database, media files, and tags) directly from the Admin Panel.
+
+- **User-Friendly Onboarding:** A simple first-time setup process to configure your admin account, database connection, and branding. You can also import a full backup during setup.
 
 - **High-Performance Caching:** Optional Redis integration provides lightning-fast response times for heavy queries, autocompletes, and Danbooru-compatible API requests.
 
@@ -147,7 +210,9 @@ This is the recommended method for using Blombooru. Pre-built images are availab
 | Option | Image Tag | Use Case |
 |:-------|:----------|:---------|
 | **Latest Stable** | `latest` (default) | Production use, tracks the latest GitHub release |
+| **Latest Stable (CUDA)** | `latest-cuda` | Production use with CUDA acceleration |
 | **Pre-release** | `pre` | Testing upcoming versions, tracks the latest GitHub pre-release |
+| **Pre-release (CUDA)** | `pre-cuda` | Testing upcoming versions with CUDA acceleration |
 | **Pinned Version** | `1.2.3` / `1.2` / `1` | Pinning to a specific stable version |
 | **Pinned Pre-release** | `1.2.3-rc.1` | Pinning to a specific pre-release |
 | **Development** | Local build | Contributing, modifying source code |
@@ -156,7 +221,7 @@ This is the recommended method for using Blombooru. Pre-built images are availab
 
 1. **Download the required files**
 
-    Create a folder for Blombooru (e.g., `blombooru`), then download the `docker-compose.yml` and `example.env` files from the [latest release](https://github.com/mrblomblo/blombooru/releases/latest) and place them inside it.
+    Create a folder for Blombooru (e.g., `blombooru`), then download the `docker-compose.yml` and `example.env` files from the [latest release](https://github.com/mrblomblo/blombooru/releases/latest) and place them inside it. (Optionally, if you plan to use GPU acceleration, also download hwaccel.yml).
 
 2. **Customize the environment variables**  
     Create a copy of the `example.env` file and name it `.env`. Then open the newly created file with your favorite text editor and edit the values after the `=` on each row. The most important one to change is the example password assigned to `POSTGRES_PASSWORD`. The others *can* stay as they are, unless, for example, port 8000 is already in use by another program.
@@ -194,6 +259,53 @@ This is the recommended method for using Blombooru. Pre-built images are availab
     ```bash
     docker compose down
     ```
+
+#### Hardware Acceleration
+
+If you have an Nvidia GPU and want to significantly speed up the WDv3 Auto Tagger, you can use the CUDA-accelerated Docker image. 
+
+> [!IMPORTANT]
+> You must have the Nvidia Container Toolkit installed on your host machine, and your GPU drivers must be up to date. It is also assumed that you are using a somewhat recent GPU.
+
+Setup:
+
+1. **Download the hwaccel.yml file**  
+    Download the `hwaccel.yml` file from the latest release and place it in the same folder as your `docker-compose.yml` and `.env` files.
+
+2. **Edit docker-compose.yml**  
+    Open your `docker-compose.yml` file, find the web service, and uncomment (remove the three `#` symbols from the beginning of) the `extends:` block:
+
+    ```yaml
+    services:
+      web:
+        image: ghcr.io/mrblomblo/blombooru:${BLOMBOORU_TAG:-latest}
+        extends:
+          file: hwaccel.yml
+          service: cuda
+    ```
+
+3. **Configure the environment variable**  
+    In your `.env` file, ensure the tagger device is set to `auto` (default) or `cuda`:
+
+    ```env
+    BLOMBOORU_WD_TAGGER_DEVICE=auto # Options: auto, cuda, cpu
+    ```
+
+4. **Start the container**  
+    Pull the new CUDA image and start the container:
+
+    ```bash
+    docker compose up -d
+    ```
+
+> [!WARNING]
+> If you are using the latest-cuda image, you must uncomment the `extends:` block in your `docker-compose.yml`. If you use the CUDA image but do not pass the GPU to the container, Blombooru will crash when it attempts to load the AI model.
+
+The `BLOMBOORU_WD_TAGGER_DEVICE` environment variable controls how the tagger initializes:
+
+- `auto` (default): Uses the GPU if the `onnxruntime-gpu` package is installed, otherwise uses the CPU.
+- `cuda`: Strictly enforces GPU usage. If the package is not installed, Blombooru will throw an error and refuse to start.
+- `cpu`: Forces CPU usage, even if a GPU is available.
 
 #### Using Pre-release Builds
 
@@ -247,13 +359,11 @@ If you need to run multiple independent Blombooru instances (for example, separa
     ```
 
 3. **Configure unique ports for each instance**  
-    Create a `.env` file in each instance directory (copy from `example.env`) and assign **different port numbers** to avoid conflicts:
+    Create a `.env` file in each instance directory (copy from `example.env`) and assign a **different `APP_PORT`** to avoid conflicts:
 
     **Instance 1** (`~/blombooru-instance1/.env`):
     ```env
     APP_PORT=8000
-    POSTGRES_PORT=5432
-    REDIS_PORT=6379
     POSTGRES_PASSWORD=your_secure_password_here
     # ... other settings
     ```
@@ -261,17 +371,15 @@ If you need to run multiple independent Blombooru instances (for example, separa
     **Instance 2** (`~/blombooru-instance2/.env`):
     ```env
     APP_PORT=8001
-    POSTGRES_PORT=5433
-    REDIS_PORT=6380
     POSTGRES_PASSWORD=different_secure_password
     # ... other settings
     ```
 
 > [!IMPORTANT]
-> Each instance **must** use unique values for `APP_PORT`, `POSTGRES_PORT`, and `REDIS_PORT`. Using the same ports will cause conflicts and prevent instances from starting.
+> Each instance **must** use a unique value for `APP_PORT`. Using the same port will cause conflicts and prevent instances from starting.
 
 > [!NOTE] 
-> `POSTGRES_PORT` and `REDIS_PORT` are **only** used for mapping ports to your host machine, or for if an external PostgreSQL or Redis server is using different ports. Inside Docker, the containers always communicate using the default internal ports (PostgreSQL: `5432`, Redis: `6379`).
+> `db` and `redis` are not published to the host machine and only communicate inside each instance's isolated Docker network on their default ports (`5432` and `6379`). Leave `POSTGRES_PORT=5432` and `REDIS_PORT=6379` as-is unless you are connecting to an external PostgreSQL or Redis server on a different port.
 
 4. **Start each instance independently**  
     Navigate to each instance directory and start it with Docker Compose:
@@ -313,12 +421,11 @@ If you need to run multiple independent Blombooru instances (for example, separa
     ```
 
 - **Update a specific instance:**  
-    Navigate to the instance directory and use the built-in updater via the Admin Panel, or manually:
+    Navigate to the instance directory and update via Docker Compose:
 
     ```bash
     cd ~/blombooru-instance1
-    git pull
-    docker compose down && docker compose up --build -d
+    docker compose up -d --pull always
     ```
 
 **Data Isolation:**
@@ -393,6 +500,9 @@ If you want multiple Blombooru instances to share the same tag database (so tags
     pip install -r requirements.txt
     ```
 
+> [!NOTE]
+> If you plan to use an Nvidia GPU for AI tagging, install the CUDA requirements file instead (`requirements-cuda.txt`). You will also need the appropriate Nvidia drivers and CUDA toolkit installed on your host system.
+
 3. **Create a PostgreSQL database**  
     Create a new database and a user with permissions for that database. Blombooru will handle creating the necessary tables.
 
@@ -428,10 +538,11 @@ Navigate to the site and click the **Admin Panel** button in the navbar, then lo
 To make any changes, you must log in as the admin. This protects you from accidentally deleting or editing media. While logged in as the admin, you can:
 
 - Upload, edit, or delete media
-- Add or remove tags
+- Add, edit, or remove tags, aliases, and implications
+- Organize and manually reorder albums
 - Share media
-- Perform bulk operations like multi-deleting items from the gallery
-- Manage system settings, including branding, security, external booru credentials, and optional Redis caching
+- Perform bulk operations like multi-tagging, rating adjustments, and multi-deleting items from the gallery
+- Manage system settings, including branding, themes, security, backups, external booru credentials, and optional Redis caching
 
 ### Adding Tags
 
@@ -439,7 +550,7 @@ You have two ways to add new tags:
 
 #### 1. CSV Import
 
-Either use something like [this script](https://github.com/DraconicDragon/danbooru-e621-tag-list-processor) by DraconicDragon to scrape your own list, or use one of the pre-scraped lists from [here](https://civitai.com/models/950325/danboorue621-autocomplete-tag-lists-incl-aliases-krita-ai-support) or [here](https://github.com/DraconicDragon/dbr-e621-lists-archive/tree/main/tag-lists/danbooru).
+Either use something like [this script](https://github.com/DraconicDragon/danbooru-e621-tag-list-processor) by DraconicDragon to scrape your own list, or use the latest pre-scraped list from [here](https://github.com/DraconicDragon/dbr-e621-lists-archive/tree/main/tag-lists/danbooru).
 
 > [!IMPORTANT]
 > Ensure your CSV list follows the format specified in the "Import Tags from CSV" section seen below. Currently, only "Danbooru" style CSV lists (generated by the script or found in the linked archives) are fully compatible.
@@ -485,80 +596,7 @@ Paste a URL from a supported booru site (e.g., those using the Danbooru or Gelbo
 
 - **Tag Display:** On a media page, tags are automatically sorted by category (Artist, Character, Copyright, General, Meta) and then alphabetically within each category.
 
-- **Search Syntax:** Blombooru supports a powerful Danbooru-compatible search syntax.
-
-#### Basic Tags
-
-| Syntax | Description |
-|:-------|:------------|
-| `tag1 tag2` | Find media with both `tag1` AND `tag2` |
-| `-tag1` | Exclude media with `tag1` |
-| `tag*` | Wildcard search (finds `tag_name`, `tag_stuff`, etc.) |
-| `?tag` | Find media with one or zero characters before `tag` |
-
-#### Ranges
-
-Most numeric and date qualifiers support range operators:
-
-| Syntax | Description |
-|:-------|:------------|
-| `id:100` | Exact match (`x == 100`) |
-| `id:100..200` | Between inclusive (`100 <= x <= 200`) |
-| `id:>=100` | Greater than or equal (`x >= 100`) |
-| `id:>100` | Greater than (`x > 100`) |
-| `id:<=100` | Less than or equal (`x <= 100`) |
-| `id:<100` | Less than (`x < 100`) |
-| `id:1,2,3` | In list (`x` is 1, 2, or 3) |
-
-#### Meta Qualifiers
-
-| Qualifier | Description | Example(s) |
-|:----------|:------------|:-----------|
-| `id` | Search by internal ID | `id:100..200`, `id:>500` |
-| `width`, `height` | Search by image dimensions (pixels) | `width:>=1920`, `height:1080` |
-| `filesize` | Search by file size using `kb`, `mb`, `gb`, `b` units. Supports "fuzzy" matching: `filesize:52MB` finds `52.0MB` to `52.99MB`. | `filesize:1mb..5mb`, `filesize:52MB` |
-| `date` | Search by upload date (`YYYY-MM-DD`) | `date:2024-01-01` |
-| `age` | Search by age relative to now (`s`, `mi`, `h`, `d`, `w`, `mo`, `y`). Note: `<` means "newer than" (less age). | `age:<24h` (less than 1 day old), `age:1w..1mo` |
-| `rating` | Filter by rating: `s`/`safe`, `q`/`questionable`, `e`/`explicit`. Supports lists. | `rating:s,q`, `-rating:e` |
-| `source` | Search source. Use `none` for missing sources, `http` for web URLs. | `source:none`, `source:http`, `source:twitter` |
-| `filetype` | Search by file extension | `filetype:png`, `filetype:gif` |
-| `md5` | Search by file hash (exact) | `md5:d34e4c...` |
-| `pool`, `album` | Search by album/pool ID or name. `any`/`none` supported. | `album:any`, `pool:favorites`, `pool:5` |
-| `parent` | Search by parent ID. `any`/`none` supported. | `parent:none`, `parent:123` |
-| `child` | Filter parent posts by children. `any`/`none` supported. | `child:any` (has children), `child:none` |
-| `duration` | Search video/gif duration in seconds | `duration:>60` |
-
-> [!NOTE]
-> `duration` may not be set on all GIFs.
-
-#### Tag Counts
-
-Filter by the number of tags on a post:
-
-| Qualifier | Description |
-|:----------|:------------|
-| `tagcount` | Total tags |
-| `gentags` | General tags |
-| `arttags` | Artist tags |
-| `chartags` | Character tags |
-| `copytags` | Copyright tags |
-| `metatags` | Meta tags |
-
-**Example:** `tagcount:<10` (posts with few tags), `arttags:>=1` (posts with at least 1 artist tag)
-
-#### Sorting
-
-Order results with `order:{value}`. Suffix with `_asc` or `_desc` where applicable (default is usually descending).
-
-| Value | Description |
-|:------|:------------|
-| `id` / `id_desc` | Newest uploads first (default) |
-| `id_asc` | Oldest uploads first |
-| `filesize` | Largest files first |
-| `landscape` | Widest aspect ratio first |
-| `portrait` | Tallest aspect ratio first |
-| `md5` | Sort using MD5 hash (deterministic random-like shuffle) |
-| `custom` | Sort by the order given in `id:list`. Example: `id:3,1,2 order:custom` |
+- **Search Syntax:** Blombooru supports a powerful Danbooru-compatible search syntax. For a complete guide covering all operators and qualifiers, see the [Search Syntax Guide](docs/Search%20Syntax%20Guide/syntax_guide-en.md).
 
 ### Sharing Media
 
@@ -572,34 +610,74 @@ Order results with `order:{value}`. Suffix with `_asc` or `_desc` where applicab
 Blombooru includes a built-in system updater in the Admin Panel that allows you to easily update your installation to the latest version.
 
 > [!WARNING]
-> Always back up your data before updating! While updates are designed to be safe, unexpected issues can occur, especially if you're updating to a new major version or the latest dev build.
+> Always back up your data before updating! While updates are designed to be safe, unexpected issues could occur, especially if you're updating to a pre-release or the dev version.
 
 #### How to Update
 
+> [!NOTE]
+> In-app updating is only supported for direct Python installations. For Docker deployments, update directly:
+> - **Pre-built image (GHCR):** `docker compose up -d --pull always`
+> - **Locally built image:** `docker compose down && git pull && docker compose -f docker-compose.dev.yml up -d --build`
+
 1. Log in as the admin and navigate to the **Admin Panel**.
-2. Select **System** tab
+2. Select the **System** tab.
 3. Scroll to the **System Update** section.
 4. Click **Check for Updates** to fetch the latest version information from GitHub.
 5. Review the changelog by clicking **View Changelog** to see what's new.
-6. If updates are available, click either:
-   - **Update to Latest Dev** - Updates to the latest commit on the `main` branch (bleeding edge)
-   - **Update to Latest Stable** - Updates to the latest tagged release (recommended)
+6. If an update is available, click **Update to Latest Stable** to begin the update.
 
-The updater will automatically run `git pull` (or `git checkout <tag>`) and display the output. After updating, **restart Blombooru** to apply the changes:
-
-- **Docker:** `docker compose down && docker compose up -d`
-
-> [!NOTE]
-> Docker updates are not supported at the moment. When running in Docker, Blombooru will show a warning, telling you to manually run `git pull` on host machine and rebuild the container.
-
-- **Python:** Stop the server (Ctrl+C) and run `python run.py` again
+The updater will automatically fetch the latest release tag and check it out. After updating, **restart Blombooru** to apply the changes.
 
 #### Dependency Changes
 
-If the update includes changes to `requirements.txt` or `docker-compose.yml`, the updater will display a notice. You will need to:
+For direct Python installations, the updater automatically installs updated dependencies if `requirements.txt` has changed. If the automatic installation fails, manually run `pip install -r requirements.txt` in your virtual environment.
 
-- **Docker:** Run `docker compose down && docker compose up --build -d` to rebuild the container
-- **Python:** Stop the server (Ctrl+C) and run `pip install -r requirements.txt` before running `python run.py` again.
+If configuration files (such as `docker-compose.yml` or `example.env`) have changed, the updater will display a notice with download links to updated release assets.
+
+### Account Recovery
+
+> [!WARNING]
+> Resetting the password does not invalidate existing login sessions (tokens remain valid until they expire, up to 30 days). If you suspect the account was compromised, also consider rotating your `SECRET_KEY` (stored in `data/settings.json` or configured via `BLOMBOORU_SECRET_KEY`) and restarting your instance, which will immediately invalidate all active sessions.
+
+If you've forgotten your admin password or need to change the admin username, you can use the `pass_reset.py` script.
+
+At least one of `--reset-password`, `--password`, or `--username` must be provided.
+
+**Reset password interactively (recommended):**
+
+Prompts securely for password input and confirmation without exposing it in shell history or process tables:
+
+```bash
+docker compose exec -it web python pass_reset.py --reset-password
+```
+
+**Reset password non-interactively:**
+
+```bash
+docker compose exec web python pass_reset.py --password "mynewpassword"
+```
+
+**Reset username only:**
+
+```bash
+docker compose exec web python pass_reset.py --username "newadmin"
+```
+
+**Reset both at once:**
+
+```bash
+docker compose exec -it web python pass_reset.py --username "newadmin" --reset-password
+```
+
+The same validation rules as the web UI apply:
+
+| Field | Min Length | Max Length |
+|:------|:-----------|:-----------|
+| Password | 6 | 50 |
+| Username | 1 | 50 |
+
+> [!NOTE]
+> If you are running Blombooru with bare-metal Python, omit `docker compose exec web` (or `docker compose exec -it web`) from the commands above, and use the virtual environment to run the script instead.
 
 ### API & Third-Party Apps
 
@@ -630,15 +708,17 @@ Blombooru implements a **Danbooru v2 compatible API**, allowing you to use exist
 > [!NOTE]
 > Write operations (uploading, editing, etc.) via the API are read-only or stubbed to prevent errors in third-party apps. Social features such as voting, favoriting, comments, forums, DMs, and wiki pages return empty results.
 
+#### Internal API
+
+Blombooru also provides an internal REST API for administrative tasks, content management, and custom automations. For details on available endpoints and authentication, see the [Internal API Documentation](docs/Internal%20API/Introduction.md). Note that the internal API has no stability guarantees and may change between releases, and that the API docs are only available in English.
+
 ## Theming
 
 Blombooru is designed to be easily themeable.
 
-- **CSS Variables:** The core colors are controlled by CSS variables defined in the default theme(s).
+- **Theme Management:** Custom themes can be created, edited, exported, and imported directly in the Admin Panel without restarting the server.
 
-- **Custom Themes:** To create your own theme, simply create a new `.css` file in the `frontend/static/themes/` directory, copy the entire contents of the `default_dark.css` theme, and start customizing! Then register it in the `backend/app/themes.py` file to use it.
-
-Your new theme will automatically appear in the theme-picker dropdown in the Admin Panel.
+- **CSS Variables:** The core colors are controlled by CSS variables defined in each theme.
 
 ## Technical Details
 
@@ -650,7 +730,18 @@ Your new theme will automatically appear in the theme-picker dropdown in the Adm
 | **Caching** | Redis 7+ (Optional) |
 | **Shared Tags** | Optional external PostgreSQL instance for sharing tags between instances |
 | **Media Storage** | Local filesystem with paths referenced in the database. Original metadata is always preserved but can optionally be stripped on-the-fly in shared media. |
-| **Supported Formats** | JPG, PNG, WEBP, GIF, MP4, WEBM |
+| **Supported Image Formats** | JPG, PNG, WEBP, GIF, AVIF, JXL, BMP, TIFF, HEIC/HEIF |
+| **Supported Video Formats** | MP4, WEBM, MOV, M4V, MKV, AVI |
+
+## Documentation & Community
+
+- [Search Syntax Guide](docs/Search%20Syntax%20Guide/syntax_guide-en.md): Full syntax reference with query examples.
+- [Internal API Documentation](docs/Internal%20API/Introduction.md): Endpoints for developers and automation scripts.
+- [Screenshots Gallery](docs/Gallery.md): Visual overview of the user interface and features.
+- [Changelog](CHANGELOG.md): Summary of the release notes for each version.
+- [Contributing](CONTRIBUTING.md): Guidelines for code and translation contributions.
+- [Security Policy](SECURITY.md): Vulnerability reporting and security information.
+- [Acknowledgements](ACKNOWLEDGEMENTS.md): Credits for third-party libraries and assets.
 
 ## Disclaimer
 

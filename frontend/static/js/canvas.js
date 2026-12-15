@@ -278,95 +278,32 @@ class CanvasEditor {
         this.canvas.setViewportTransform([1, 0, 0, 1, 0, 0]);
         this.updateZoomLabel();
 
-        const canvasW = this.canvas.getWidth();
-        const canvasH = this.canvas.getHeight();
-        const margin = 28;
-        const gap = 12;
-        const availableW = Math.max(1, canvasW - margin * 2);
-        const availableH = Math.max(1, canvasH - margin * 2);
-
-        if (targets.length === 1) {
-            const obj = targets[0];
-            const baseW = Math.max(1, obj.width || 1);
-            const baseH = Math.max(1, obj.height || 1);
-            const fit = Math.min(availableW / baseW, availableH / baseH);
-            const signX = (obj.scaleX || 1) < 0 ? -1 : 1;
-            const signY = (obj.scaleY || 1) < 0 ? -1 : 1;
-            obj.set({
-                scaleX: signX * fit,
-                scaleY: signY * fit,
-                left: margin + (availableW - baseW * fit) / 2,
-                top: margin + (availableH - baseH * fit) / 2
-            });
-            obj.setCoords();
-            this.canvas.requestRenderAll();
-            this.updateSidebar();
-            return;
-        }
-
-        const targetRowHeight = Math.max(90, Math.min(260, availableH / Math.max(1, Math.round(Math.sqrt(targets.length)))));
-        const items = targets.map((obj) => {
-            const baseW = Math.max(1, obj.width || 1);
-            const baseH = Math.max(1, obj.height || 1);
+        // Apply individual positions in canvas coordinates, even after a multi-selection.
+        this.canvas.discardActiveObject();
+        const items = targets.map(obj => {
+            const width = Math.max(1, obj.width || 1);
+            const height = Math.max(1, obj.height || 1);
+            const angle = (obj.angle || 0) * Math.PI / 180;
+            const sin = Math.abs(Math.sin(angle));
+            const cos = Math.abs(Math.cos(angle));
+            const boundsWidth = width * cos + height * sin;
+            const boundsHeight = width * sin + height * cos;
             return {
                 obj,
-                baseW,
-                baseH,
-                aspect: Math.max(0.05, baseW / baseH)
+                key: obj._canvasMediaId ?? obj._canvasMediaName ?? '',
+                width: boundsWidth,
+                height: boundsHeight,
+                areaRatio: width * height / (boundsWidth * boundsHeight),
             };
         });
 
-        const rows = [];
-        let currentRow = [];
-        let currentAspectSum = 0;
-
-        items.forEach((item) => {
-            currentRow.push(item);
-            currentAspectSum += item.aspect;
-            const estimatedWidth = currentAspectSum * targetRowHeight + gap * (currentRow.length - 1);
-            if (estimatedWidth >= availableW && currentRow.length > 1) {
-                rows.push(currentRow);
-                currentRow = [];
-                currentAspectSum = 0;
-            }
-        });
-        if (currentRow.length) rows.push(currentRow);
-
-        const rowHeights = rows.map((row) => {
-            const ratioSum = row.reduce((sum, item) => sum + item.aspect, 0);
-            const rowGap = gap * (row.length - 1);
-            return Math.max(1, (availableW - rowGap) / Math.max(0.05, ratioSum));
-        });
-
-        const totalGapY = gap * Math.max(0, rows.length - 1);
-        const totalHeight = rowHeights.reduce((sum, h) => sum + h, 0) + totalGapY;
-        const verticalScale = totalHeight > availableH ? (availableH / totalHeight) : 1;
-        const scaledHeights = rowHeights.map((h) => Math.max(1, h * verticalScale));
-        const scaledTotalHeight = scaledHeights.reduce((sum, h) => sum + h, 0) + totalGapY;
-        let y = margin + Math.max(0, (availableH - scaledTotalHeight) / 2);
-
-        rows.forEach((row, rowIndex) => {
-            const rowHeight = scaledHeights[rowIndex];
-            const rowTotalWidth = row.reduce((sum, item) => sum + item.aspect * rowHeight, 0) + gap * Math.max(0, row.length - 1);
-            let x = margin + Math.max(0, (availableW - rowTotalWidth) / 2);
-
-            row.forEach((item) => {
-                const targetW = rowHeight * item.aspect;
-                const uniformScale = targetW / item.baseW;
-                const signX = (item.obj.scaleX || 1) < 0 ? -1 : 1;
-                const signY = (item.obj.scaleY || 1) < 0 ? -1 : 1;
-                item.obj.set({
-                    scaleX: signX * uniformScale,
-                    scaleY: signY * uniformScale,
-                    left: x,
-                    top: y
-                });
-                item.obj.setCoords();
-                x += targetW + gap;
-            });
-            y += rowHeight + gap;
-        });
-
+        const placements = computeCanvasFill(items, this.canvas.getWidth(), this.canvas.getHeight());
+        for (const { item, x, y, width, height } of placements) {
+            const scale = width / item.width;
+            item.obj.set({ scaleX: scale, scaleY: scale });
+            item.obj.setPositionByOrigin(new fabric.Point(x + width / 2, y + height / 2), 'center', 'center');
+            item.obj.setCoords();
+        }
         this.canvas.requestRenderAll();
         this.updateSidebar();
     }

@@ -79,7 +79,7 @@ This is [SeanChook104's fork](https://github.com/SeanChook104/blombooru) of [mrb
 Select media in the gallery or an album and choose **Open in Canvas** to arrange images, GIFs, and videos together.
 
 - Move, resize, rotate, and crop media on the canvas; pan and zoom the workspace.
-- Use **Auto Fill** to arrange media across the viewport, and the **Layers** sidebar to change stacking order.
+- Use **Auto Fill** to rearrange media by shape for more even sizes and less empty space. Use the **Layers** sidebar to change stacking order.
 - Scrub and pause GIFs; scrub, mute, and set A/B playback loops for videos.
 - Open the **Canvas** navigation link to browse recent media sets with thumbnails and reopen them. Reopening the same set updates its history entry instead of creating a duplicate. History recording requires an admin session.
 

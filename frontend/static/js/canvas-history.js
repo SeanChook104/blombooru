@@ -17,7 +17,7 @@ class CanvasHistoryPage extends BaseGallery {
     }
 
     init() {
-        this.initCommon();
+        this.setupPageJumpModal();
 
         this.currentPage = parseInt(this.getUrlParam('page', 1)) || 1;
 

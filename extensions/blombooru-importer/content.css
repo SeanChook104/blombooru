@@ -25,6 +25,11 @@
   background: #3d3d3d;
 }
 
+.blom-btn:disabled {
+  opacity: 0.7;
+  cursor: default;
+}
+
 #blom-overlay {
   position: fixed;
   inset: 0;

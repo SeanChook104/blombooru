@@ -98,6 +98,72 @@
       .filter(Boolean);
   }
 
+  function toCopyTags(tags) {
+    const names = tags.map((t) => sanitizeTag(t).replace(/^artist:/, "")).filter(Boolean);
+    return [...new Set(names)];
+  }
+
+  async function writeClipboard(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return;
+    } catch {
+      // Clipboard API is unavailable on http pages and can be blocked by site policy
+    }
+
+    const textarea = document.createElement("textarea");
+    textarea.value = text;
+    textarea.style.cssText = "position:fixed;top:0;left:0;opacity:0;";
+    document.body.appendChild(textarea);
+    textarea.focus();
+    textarea.select();
+    const copied = document.execCommand("copy");
+    textarea.remove();
+    if (!copied) throw new Error("Clipboard access was blocked.");
+  }
+
+  // Kept short: a slow lookup would outlive the click's clipboard permission.
+  async function resolveCopyTags(tags) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2000);
+    try {
+      const { baseUrl, apiKey } = await getSettings();
+      return await resolveUploadTags(baseUrl, apiKey, tags, controller.signal);
+    } catch {
+      return tags;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function bindCopyButton(button, readTags) {
+    let resetTimer;
+    button.onclick = async () => {
+      clearTimeout(resetTimer);
+      button.disabled = true;
+      button.textContent = "Copying…";
+      button.title = "";
+      try {
+        const tags = toCopyTags(await readTags());
+        if (tags.length) {
+          const resolved = toCopyTags(await resolveCopyTags(tags));
+          await writeClipboard(resolved.join(" "));
+          button.textContent = `Copied ${resolved.length} tag${resolved.length === 1 ? "" : "s"}`;
+        } else {
+          button.textContent = "No tags found";
+        }
+      } catch (err) {
+        console.error("Blombooru extension: copy tags failed", err);
+        button.textContent = "Copy failed";
+        button.title = String(err.message || err);
+      }
+      button.disabled = false;
+      resetTimer = setTimeout(() => {
+        button.textContent = "Copy tags";
+      }, 2000);
+    };
+  }
+
   function guessFilenameFromUrl(imageUrl) {
     try {
       const path = new URL(imageUrl).pathname;
@@ -157,6 +223,7 @@
       </div>
       <div class="line blom-upload-actions">
         <button id="blom-upload-cancel" class="blom-btn secondary">Cancel</button>
+        <button id="blom-upload-copy-tags" class="blom-btn secondary">Copy tags</button>
         <button id="blom-upload-submit" class="blom-btn">Upload</button>
       </div>
       <div class="line" id="blom-progress-main" style="margin-top: 10px;"></div>
@@ -171,6 +238,10 @@
       restoreDefaultOverlay();
       setOverlay(false);
     };
+
+    bindCopyButton(document.getElementById("blom-upload-copy-tags"), () =>
+      parseTagsInput(document.getElementById("blom-upload-tags")?.value)
+    );
 
     submitBtn.onclick = async () => {
       const source = document.getElementById("blom-upload-source")?.value?.trim() || defaultSource;
@@ -217,15 +288,28 @@
     };
   }
 
+  function canSendFromPage() {
+    return isArtworkPage() || isBookmarkPage() || isSankakuPostPage() || isSankakuListPage();
+  }
+
+  function canCopyTagsFromPage() {
+    return isArtworkPage() || isSankakuPostPage() || isExhentaiGalleryPage();
+  }
+
+  function hasSiteControls() {
+    return canSendFromPage() || canCopyTagsFromPage();
+  }
+
   function ensureUi(options = {}) {
     const { overlayOnly = false } = options;
-    const showSiteControls = !overlayOnly && (isArtworkPage() || isBookmarkPage() || isSankakuPostPage() || isSankakuListPage());
+    const showSiteControls = !overlayOnly && hasSiteControls();
 
     if (showSiteControls && !document.getElementById("blom-controls")) {
       const controls = document.createElement("div");
       controls.id = "blom-controls";
       controls.innerHTML = `
-        <button class="blom-btn" id="blom-send-current">Send to Blombooru</button>
+        ${canSendFromPage() ? '<button class="blom-btn" id="blom-send-current">Send to Blombooru</button>' : ""}
+        ${canCopyTagsFromPage() ? '<button class="blom-btn secondary" id="blom-copy-tags">Copy tags</button>' : ""}
         ${(isBookmarkPage() || isSankakuListPage()) ? '<button class="blom-btn secondary" id="blom-send-bookmark-page">Send page</button>' : ""}
       `;
       document.body.appendChild(controls);
@@ -417,7 +501,7 @@
     return resp.blob();
   }
 
-  async function resolveUploadTags(baseUrl, apiKey, tags) {
+  async function resolveUploadTags(baseUrl, apiKey, tags, signal) {
     if (!tags?.length) return tags || [];
 
     const result = [...tags];
@@ -433,7 +517,7 @@
     try {
       const resp = await fetch(
         `${baseUrl}/api/tags/resolve?names=${encodeURIComponent(uniquePlain.join(","))}`,
-        { headers: { Authorization: `Bearer ${apiKey}` } }
+        { headers: { Authorization: `Bearer ${apiKey}` }, signal }
       );
       if (!resp.ok) return result;
 
@@ -534,7 +618,7 @@
     }
   }
 
-  async function getArtworkPayload(illustId) {
+  async function getArtworkDetails(illustId) {
     const details = await fetchJson(`https://www.pixiv.net/ajax/illust/${illustId}`);
     if (details.error || !details.body) {
       throw new Error("Failed to read artwork metadata.");
@@ -544,6 +628,11 @@
     const tags = rawTags.map(sanitizeTag).filter(Boolean);
     const artistTag = toArtistTag(details.body.userName);
     if (artistTag) tags.push(artistTag);
+    return { details, tags };
+  }
+
+  async function getArtworkPayload(illustId) {
+    const { details, tags } = await getArtworkDetails(illustId);
 
     if (Number(details.body.illustType) === 2) {
       const ugoiraMeta = await fetchJson(`https://www.pixiv.net/ajax/illust/${illustId}/ugoira_meta`);
@@ -901,16 +990,7 @@
     };
   }
 
-  async function importSankakuCurrentPost() {
-    const settings = await getSettings();
-    const pageUrl = location.href;
-    const source = pageUrl;
-
-    const { originalHref, resizedHref } = resolveSankakuMediaUrls(document);
-    if (!originalHref && !resizedHref) {
-      throw new Error("Could not find media link on Sankaku post page.");
-    }
-
+  function getSankakuPostTags() {
     const tagAnchors = [...document.querySelectorAll("a.tag-link[href*='tags=']")];
     const tags = tagAnchors
       .map((a) => {
@@ -927,6 +1007,20 @@
     const authorMatch = titleText.match(/\sby\s(.+?)\s\|\sSankaku/i);
     const authorTag = toArtistTag(authorMatch?.[1] || "");
     if (authorTag) tags.push(authorTag);
+    return tags;
+  }
+
+  async function importSankakuCurrentPost() {
+    const settings = await getSettings();
+    const pageUrl = location.href;
+    const source = pageUrl;
+
+    const { originalHref, resizedHref } = resolveSankakuMediaUrls(document);
+    if (!originalHref && !resizedHref) {
+      throw new Error("Could not find media link on Sankaku post page.");
+    }
+
+    const tags = getSankakuPostTags();
 
     setOverlay(true);
     setProgress("Sending Sankaku post", "Downloading media…", 0, 1);
@@ -1037,7 +1131,17 @@
     setTimeout(() => setOverlay(false), 1400);
   }
 
+  async function readCurrentPostTags() {
+    if (isArtworkPage()) return (await getArtworkDetails(getArtworkIdFromUrl())).tags;
+    if (isSankakuPostPage()) return getSankakuPostTags();
+    if (isExhentaiGalleryPage()) return extractExhentaiTags();
+    throw new Error("Open a single post to copy its tags.");
+  }
+
   function bindActions() {
+    const copyBtn = document.getElementById("blom-copy-tags");
+    if (copyBtn) bindCopyButton(copyBtn, readCurrentPostTags);
+
     const currentBtn = document.getElementById("blom-send-current");
     const bookmarkBtn = document.getElementById("blom-send-bookmark-page");
 
@@ -1079,7 +1183,7 @@
   }
 
   function initSiteButtons() {
-    if (!isArtworkPage() && !isBookmarkPage() && !isSankakuPostPage() && !isSankakuListPage()) {
+    if (!hasSiteControls()) {
       return;
     }
     ensureUi();

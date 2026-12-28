@@ -8,6 +8,7 @@ Browser extension to send images from the web into your [Blombooru](https://gith
 - **ExHentai / E-Hentai** gallery pages (`/g/{id}/…`) — auto-fill tags from `#taglist` (namespaces stripped: `anon`, `filming`, `arknights_endfield`, …).
 - **Pixiv** — artwork and bookmark pages with bulk import.
 - **Sankaku** — single posts and list pages.
+- **Copy tags** — copy a post's tags to paste into a manual upload when sending fails. Works without an API key; when Blombooru is configured and reachable, aliases are resolved to canonical tags.
 - Source URL defaults to the current page (editable before upload).
 
 ## Install
@@ -28,10 +29,11 @@ Browser extension to send images from the web into your [Blombooru](https://gith
 
 | Site | How |
 |------|-----|
-| Any site | Right-click image → **Send image to Blombooru** |
-| Pixiv artwork | **Send to Blombooru** (floating button) |
+| Any site | Right-click image → **Send image to Blombooru**, then **Upload** or **Copy tags** |
+| ExHentai / E-Hentai gallery | **Copy tags** (floating button), or right-click image |
+| Pixiv artwork | **Send to Blombooru** / **Copy tags** (floating buttons) |
 | Pixiv bookmarks | **Send to Blombooru** / **Send page** |
-| Sankaku post | **Send to Blombooru** |
+| Sankaku post | **Send to Blombooru** / **Copy tags** |
 | Sankaku list | **Send page** |
 
 Progress is shown in the fullscreen overlay.

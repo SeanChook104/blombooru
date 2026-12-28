@@ -105,6 +105,7 @@ class MediaViewerBase {
             ${dateRowHtml}
             <div class="info-row"><span class="flex-shrink-0">${window.i18n.t('media.info.uploaded')}</span><strong class="text-right">${new Date(media.uploaded_at).toLocaleDateString()}</strong></div>
             ${media.duration ? `<div class="info-row"><span class="flex-shrink-0">${window.i18n.t('media.info.duration')}</span><strong class="text-right">${this.formatDuration(media.duration)}</strong></div>` : ''}
+            ${!isShared ? `<div class="info-row"><span class="flex-shrink-0">${window.i18n.t('media.info.canvas_opens')}</span><strong class="text-right">${media.canvas_open_count ?? 0}</strong></div>` : ''}
         `;
 
         if (isAdmin) {

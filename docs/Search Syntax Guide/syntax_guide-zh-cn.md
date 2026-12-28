@@ -38,6 +38,7 @@
 - `filesize` / `filesize_asc`
 - `width_desc` / `height_desc` / `mpixels_desc`
 - `tagcount_desc` / `tagcount_asc`
+- `canvas_opens_desc` / `canvas_opens_asc`: 在 Canvas 中打开的次数
 - `landscape` / `portrait`: 宽高比
 
 ## 搜索示例

@@ -40,6 +40,7 @@ VALID_ALBUM_DEFAULT_SORTS = {
     "file_size",
     "file_type",
     "tag_count",
+    "canvas_opens",
     "random",
     "last_modified",
     "manual",

@@ -361,6 +361,7 @@ class TestBackupFullRoundtrip(BackupTestBase):
         self.assertEqual(restored.filename, "legacy.jpg")
         self.assertIsNone(restored.source)
         self.assertFalse(restored.is_shared)
+        self.assertEqual(restored.canvas_open_count, 0)
         self.assertIsNotNone(restored.uploaded_at)
 
         album = self.db.query(Album).filter(Album.name == "Old Album").first()
@@ -492,7 +493,8 @@ class TestBackupFullRoundtrip(BackupTestBase):
             file_type=FileTypeEnum.image,
             mime_type="image/jpeg",
             file_size=len(dummy_jpeg),
-            rating=RatingEnum.questionable
+            rating=RatingEnum.questionable,
+            canvas_open_count=4
         )
         m_expl = Media(
             filename="m_expl.jpg",
@@ -608,6 +610,7 @@ class TestBackupFullRoundtrip(BackupTestBase):
 
         self.assertEqual(restored_m_quest.parent_id, restored_m_safe.id)
         self.assertEqual(restored_m_quest.parent_sort_position, 1)
+        self.assertEqual(restored_m_quest.canvas_open_count, 4)
         self.assertEqual(restored_m_expl.parent_id, restored_m_safe.id)
         self.assertEqual(restored_m_expl.parent_sort_position, 0)
 

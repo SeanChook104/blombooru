@@ -102,6 +102,7 @@ class MediaResponse(MediaBase):
     description_enlarged: Optional[bool] = False
     parent_id: Optional[int] = None
     parent_sort_position: Optional[int] = None
+    canvas_open_count: Optional[int] = 0
     has_children: bool = False
     tags: List[MediaTagResponse] = []
     
@@ -676,3 +677,4 @@ class UploadSessionCommitResponse(BaseModel):
 
 class CanvasHistoryCreate(BaseModel):
     media_ids: List[int]
+    count_open: bool = True

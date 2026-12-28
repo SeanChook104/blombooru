@@ -939,6 +939,7 @@
         "sort_random": "Random",
         "sort_regen_random": "Shuffle again",
         "sort_tag_count": "# of Tags",
+        "sort_canvas_opens": "Canvas Opens",
         "sort_custom_date": "Custom Date",
         "sort_toggle_order": "Toggle sort order",
         "sort_manual": "Manual",
@@ -1000,6 +1001,7 @@
             "rating": "Rating",
             "uploaded": "Uploaded",
             "duration": "Duration",
+            "canvas_opens": "Canvas opens",
             "source": "Source",
             "description_placeholder": "Add a personal note or caption...",
             "save_description": "Save Description"

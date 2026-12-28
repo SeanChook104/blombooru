@@ -205,7 +205,8 @@ async def backup_full_db(
             "implied_tags": implied_tags_meta,
             "archive_path": archive_path,
             "parent_hash": m.parent.hash if m.parent else None,
-            "parent_sort_position": m.parent_sort_position
+            "parent_sort_position": m.parent_sort_position,
+            "canvas_open_count": m.canvas_open_count
         })
         
     # 3. Tag Implications export

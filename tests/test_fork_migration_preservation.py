@@ -40,6 +40,7 @@ class ForkMigrationPreservationTests(unittest.TestCase):
             database.migrate_add_transcoded_path,
             database.migrate_add_phash,
             database.migrate_add_parent_sort_position,
+            database.migrate_add_canvas_open_count,
         )
         for _ in range(2):
             for migration in migrations:
@@ -50,6 +51,33 @@ class ForkMigrationPreservationTests(unittest.TestCase):
             self.assertEqual(conn.execute(text('SELECT media_id, tag_id, implied, implied_by FROM blombooru_media_tags')).all(), [(7, 2, 0, None)])
             self.assertEqual(conn.execute(text('SELECT id, path, hash, custom_date FROM blombooru_media')).one(), (7, 'media/original/example.jpg', 'sample-hash', '2026-01-02 03:04:05'))
             self.assertEqual(conn.execute(text('SELECT key_hash, permission FROM blombooru_api_keys')).one(), ('sample-key-hash', 'admin'))
+
+    def test_canvas_open_count_is_backfilled_from_history_only_once(self):
+        with self.engine.begin() as conn:
+            conn.execute(text("INSERT INTO blombooru_media (id) VALUES (8), (9)"))
+            # Media 404 no longer exists; the last rows are malformed.
+            conn.execute(text(
+                "INSERT INTO blombooru_canvas_history VALUES (2, '7,8,404'), (3, 'x, 7,,'), (4, NULL)"
+            ))
+
+        def counts():
+            with self.engine.connect() as conn:
+                return dict(conn.execute(text('SELECT id, canvas_open_count FROM blombooru_media')).tuples().all())
+
+        database.migrate_add_canvas_open_count(self.engine, inspect(self.engine))
+        self.assertEqual(counts(), {7: 3, 8: 1, 9: 0})
+
+        with self.engine.begin() as conn:
+            conn.execute(text('UPDATE blombooru_media SET canvas_open_count = 10 WHERE id = 7'))
+        database.migrate_add_canvas_open_count(self.engine, inspect(self.engine))
+        self.assertEqual(counts(), {7: 10, 8: 1, 9: 0})
+
+    def test_canvas_open_count_migration_without_history_table(self):
+        with self.engine.begin() as conn:
+            conn.execute(text('DROP TABLE blombooru_canvas_history'))
+        database.migrate_add_canvas_open_count(self.engine, inspect(self.engine))
+        with self.engine.connect() as conn:
+            self.assertEqual(conn.execute(text('SELECT canvas_open_count FROM blombooru_media')).scalar_one(), 0)
 
 
 if __name__ == '__main__':

@@ -73,6 +73,7 @@
 - `filetype_desc` / `filetype_asc`: Формат / расширение файла
 - `md5_asc` / `md5_desc`: Контрольная сумма MD5 
 - `tagcount_desc` / `tagcount_asc`: Общее количество тегов
+- `canvas_opens_desc` / `canvas_opens_asc`: Количество открытий в Canvas
 - `gentags_desc`, `arttags_desc`, `chartags_desc`...: Количество тегов в категории
 - `random` / `random:<seed>`: Случайный порядок
 - `custom`: Выдача в том же порядке, в котором введены ID (пример: `id:5,2,8 order:custom`)

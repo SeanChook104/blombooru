@@ -939,6 +939,7 @@
         "sort_random": "",
         "sort_regen_random": "",
         "sort_tag_count": "",
+        "sort_canvas_opens": "Canvas 打开次数",
         "sort_custom_date": "",
         "sort_toggle_order": "",
         "sort_manual": "",
@@ -1000,6 +1001,7 @@
             "rating": "分级",
             "uploaded": "上传时间",
             "duration": "时长",
+            "canvas_opens": "Canvas 打开次数",
             "source": "来源",
             "description_placeholder": "",
             "save_description": ""

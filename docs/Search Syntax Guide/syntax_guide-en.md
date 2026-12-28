@@ -75,6 +75,7 @@ Use `order:value` or `sort:value`. Suffix with `_asc` or `_desc`. Most sorts def
 - `filetype_desc` / `filetype_asc`: File format / extension
 - `md5_asc` / `md5_desc`: MD5 hash checksum
 - `tagcount_desc` / `tagcount_asc`: Total tag count
+- `canvas_opens_desc` / `canvas_opens_asc`: Number of times opened in Canvas
 - `gentags_desc`, `arttags_desc`, `chartags_desc`...: Category tag counts
 - `random` / `random:<seed>`: Randomized order
 - `similarity` / `similarity_desc`: Perceptual similarity rank when using `similar_to` (closest first by default)

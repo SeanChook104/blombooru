@@ -387,13 +387,17 @@ class CanvasEditor {
     /**
      * Log this canvas so it can be reopened later from the Canvas page.
      * Fire-and-forget: a history failure must never break the canvas.
+     * Reloads and back/forward navigation don't add to the media's open count.
      */
     recordCanvasHistory(mediaIds) {
+        const navigationType = performance.getEntriesByType('navigation')[0]?.type;
+        const countOpen = navigationType !== 'reload' && navigationType !== 'back_forward';
+
         fetch('/api/canvas-history', {
             method: 'POST',
             credentials: 'include',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ media_ids: mediaIds })
+            body: JSON.stringify({ media_ids: mediaIds, count_open: countOpen })
         }).catch(err => console.error('Failed to record canvas history:', err));
     }
 

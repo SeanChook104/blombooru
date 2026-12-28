@@ -75,6 +75,7 @@ Använd `order:värde` eller `sort:värde`. Lägg till `_asc` eller `_desc`. De 
 - `filetype_desc` / `filetype_asc`: Filformat / filändelse
 - `md5_asc` / `md5_desc`: MD5-hashsumma
 - `tagcount_desc` / `tagcount_asc`: Totalt antal taggar
+- `canvas_opens_desc` / `canvas_opens_asc`: Antal gånger mediet öppnats i Canvas
 - `gentags_desc`, `arttags_desc`, `chartags_desc`...: Kategoriräknare för taggar
 - `random` / `random:<seed>`: Slumpmässig ordning
 - `similarity` / `similarity_desc`: Perceptuell likhetsordning vid användning av `similar_to` (närmast först som standard)

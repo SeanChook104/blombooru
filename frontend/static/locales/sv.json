@@ -939,6 +939,7 @@
         "sort_random": "Slumpmässig",
         "sort_regen_random": "Slumpa igen",
         "sort_tag_count": "Antal taggar",
+        "sort_canvas_opens": "Öppningar i Canvas",
         "sort_custom_date": "Anpassat datum",
         "sort_toggle_order": "Växla sorteringsordning",
         "sort_manual": "Manuell",
@@ -1000,6 +1001,7 @@
             "rating": "Betyg",
             "uploaded": "Uppladdad",
             "duration": "Varaktighet",
+            "canvas_opens": "Öppningar i Canvas",
             "source": "Källa",
             "description_placeholder": "Lägg till en personlig anteckning eller bildtext...",
             "save_description": "Spara beskrivning"

@@ -486,6 +486,7 @@ def import_media_logical(db: Session, zf: zipfile.ZipFile, media_list: List[dict
             share_uuid=media_data.get('share_uuid'),
             share_ai_metadata=bool(media_data.get('share_ai_metadata', False)),
             share_language=media_data.get('share_language'),
+            canvas_open_count=media_data.get('canvas_open_count') or 0,
         )
         db.add(new_media)
         db.flush() # Get ID

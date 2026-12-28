@@ -1342,6 +1342,7 @@ TagAutocomplete.QUALIFIERS = {
         'landscape', 'portrait', 'rating_asc', 'rating_desc',
         'filename_asc', 'filename_desc', 'filetype_desc', 'filetype_asc',
         'md5_asc', 'tagcount_desc', 'tagcount_asc',
+        'canvas_opens_desc', 'canvas_opens_asc',
         'similarity', 'similarity_desc',
         'random', 'random:42', 'custom'
     ]

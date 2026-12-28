@@ -9,8 +9,9 @@ from sqlalchemy.orm import Session
 from ..auth import User, require_admin_mode
 from ..config import settings
 from ..database import get_db
-from ..models import CanvasHistory
+from ..models import CanvasHistory, Media
 from ..schemas import CanvasHistoryCreate
+from ..utils.cache import invalidate_media_cache
 from ..utils.logger import logger
 
 router = APIRouter(prefix="/api/canvas-history", tags=["canvas-history"])
@@ -46,6 +47,9 @@ async def record_canvas(
 
     Deduplicated: opening the same set again bumps last_opened_at on the
     existing row instead of creating a second entry.
+
+    Each media item's canvas_open_count goes up by one, unless count_open is
+    false (the page was reloaded rather than opened again).
     """
     if not data.media_ids:
         raise HTTPException(status_code=400, detail="media_ids must not be empty")
@@ -54,22 +58,36 @@ async def record_canvas(
 
     existing = db.query(CanvasHistory).filter(CanvasHistory.media_ids == key).first()
     if existing:
-        existing.last_opened_at = datetime.now(timezone.utc)
-        db.commit()
-        db.refresh(existing)
-        return serialize(existing)
+        entry = existing
+        entry.last_opened_at = datetime.now(timezone.utc)
+    else:
+        entry = CanvasHistory(
+            media_ids=key,
+            item_count=len(key.split(",")),
+            created_at=datetime.now(timezone.utc),
+            last_opened_at=datetime.now(timezone.utc),
+        )
+        db.add(entry)
 
-    entry = CanvasHistory(
-        media_ids=key,
-        item_count=len(key.split(",")),
-        created_at=datetime.now(timezone.utc),
-        last_opened_at=datetime.now(timezone.utc),
-    )
-    db.add(entry)
+    counted = 0
+    if data.count_open:
+        counted = (
+            db.query(Media)
+            .filter(Media.id.in_(set(data.media_ids)))
+            .update(
+                {Media.canvas_open_count: Media.canvas_open_count + 1},
+                synchronize_session=False,
+            )
+        )
+
     db.commit()
     db.refresh(entry)
 
-    logger.info(f"Recorded canvas history entry {entry.id} with {entry.item_count} item(s)")
+    if counted:
+        invalidate_media_cache(rebuild_similarity=False)
+
+    if not existing:
+        logger.info(f"Recorded canvas history entry {entry.id} with {entry.item_count} item(s)")
     return serialize(entry)
 
 @router.get("")

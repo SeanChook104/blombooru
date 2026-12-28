@@ -939,6 +939,7 @@
         "sort_random": "В случайном порядке",
         "sort_regen_random": "Новый случайный порядок",
         "sort_tag_count": "Количество тегов",
+        "sort_canvas_opens": "Открытия в Canvas",
         "sort_custom_date": "Пользовательская дата",
         "sort_toggle_order": "Переключить порядок",
         "sort_manual": "Вручную",
@@ -1000,6 +1001,7 @@
             "rating": "Рейтинг",
             "uploaded": "Загружено",
             "duration": "Длительность",
+            "canvas_opens": "Открытия в Canvas",
             "source": "Источник",
             "description_placeholder": "Добавить персональную заметку или описание...",
             "save_description": "Сохранить описание"

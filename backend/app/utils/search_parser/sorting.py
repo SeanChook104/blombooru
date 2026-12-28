@@ -79,6 +79,10 @@ def apply_sort_ordering(
         col = Media.duration
         return query.order_by(col.asc() if ascending else col.desc(), Media.id.asc() if ascending else Media.id.desc())
 
+    if base_sort in ('canvas_opens',):
+        col = Media.canvas_open_count
+        return query.order_by(col.asc() if ascending else col.desc(), Media.id.asc() if ascending else Media.id.desc())
+
     if base_sort in ('landscape', 'aspect_ratio'):
         expr = cast(Media.width, Float) / func.nullif(Media.height, 0)
         return query.order_by(expr.asc() if ascending else expr.desc(), Media.id.asc() if ascending else Media.id.desc())

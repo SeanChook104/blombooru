@@ -201,6 +201,7 @@ def check_and_migrate_schema(engine):
         migrate_source_to_text,
         migrate_add_album_default_sort,
         migrate_add_parent_sort_position,
+        migrate_add_canvas_open_count,
         # Backfill uses the current ORM models, so all their columns must exist.
         migrate_add_album_cached_columns,
     ]
@@ -672,5 +673,39 @@ def migrate_add_parent_sort_position(engine, inspector):
         conn.execute(text(
             "CREATE INDEX IF NOT EXISTS ix_blombooru_media_parent_sort_position "
             "ON blombooru_media(parent_sort_position)"
+        ))
+        conn.commit()
+
+def migrate_add_canvas_open_count(engine, inspector):
+    """Add canvas_open_count to blombooru_media, estimated from existing canvas history."""
+    from collections import Counter
+
+    from sqlalchemy import text
+
+    columns = [c['name'] for c in inspector.get_columns('blombooru_media')]
+    if 'canvas_open_count' in columns:
+        return
+
+    logger.info("Adding canvas_open_count column to blombooru_media...")
+    with engine.connect() as conn:
+        # History keeps one row per distinct set, so this undercounts past reopens.
+        counts = Counter()
+        if 'blombooru_canvas_history' in inspector.get_table_names():
+            existing_ids = {row[0] for row in conn.execute(text("SELECT id FROM blombooru_media"))}
+            for (raw,) in conn.execute(text("SELECT media_ids FROM blombooru_canvas_history")):
+                ids = {int(part) for part in (raw or "").split(",") if part.strip().isdecimal()}
+                counts.update(ids & existing_ids)
+
+        conn.execute(text(
+            "ALTER TABLE blombooru_media ADD COLUMN canvas_open_count INTEGER NOT NULL DEFAULT 0"
+        ))
+        if counts:
+            conn.execute(
+                text("UPDATE blombooru_media SET canvas_open_count = :count WHERE id = :id"),
+                [{"id": media_id, "count": count} for media_id, count in counts.items()],
+            )
+        conn.execute(text(
+            "CREATE INDEX IF NOT EXISTS ix_blombooru_media_canvas_open_count "
+            "ON blombooru_media(canvas_open_count)"
         ))
         conn.commit()

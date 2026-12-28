@@ -60,6 +60,8 @@ def get_media_sort_clauses(
         sort_column = Media.file_type
     elif sort_by == "custom_date":
         sort_column = Media.custom_date
+    elif sort_by == "canvas_opens":
+        sort_column = Media.canvas_open_count
     else:
         sort_column = Media.uploaded_at
 

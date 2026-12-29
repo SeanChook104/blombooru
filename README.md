@@ -72,14 +72,14 @@ Blombooru is a private, single-user alternative to boorus like Danbooru and Gelb
 
 ## Fork Changes (SeanChook104)
 
-This is [SeanChook104's fork](https://github.com/SeanChook104/blombooru) of [mrblomblo/blombooru](https://github.com/mrblomblo/blombooru). The features below summarize this fork's commits through `c62e6bd` (December 6, 2026), checked against the current source. They describe additions to the version this fork started from; some features also exist in newer upstream versions.
+This is [SeanChook104's fork](https://github.com/SeanChook104/blombooru) of [mrblomblo/blombooru](https://github.com/mrblomblo/blombooru). The features below summarize this fork's commits through `e79e290` (December 29, 2026), checked against the current source. They describe additions to the version this fork started from; some features also exist in newer upstream versions.
 
 ### Canvas Workspace
 
 Select media in the gallery or an album and choose **Open in Canvas** to arrange images, GIFs, and videos together.
 
 - Move, resize, rotate, and crop media on the canvas; pan and zoom the workspace.
-- Use **Auto Fill** to rearrange media by shape for more even sizes and less empty space. Use the **Layers** sidebar to change stacking order.
+- Use **Auto Fill** to rearrange media by shape for more even sizes and less empty space. Items are placed edge to edge with no margin or gaps; some space can remain because media keep their proportions. Use the **Layers** sidebar to change stacking order.
 - Scrub and pause GIFs; scrub, mute, and set A/B playback loops for videos.
 - Open the **Canvas** navigation link to browse recent media sets with thumbnails and reopen them. Reopening the same set updates its history entry instead of creating a duplicate. History recording requires an admin session.
 - See how often each item has been opened in Canvas on its media page, and sort by it with **Canvas Opens** in the sort menu or `order:canvas_opens` in search. Each open from the gallery, an album, or Canvas History counts once per item; page reloads and back/forward navigation do not. Counting requires an admin session, and clearing Canvas History does not reset the counts. Admins can set an item's count by hand from its media page, or reset every count under **Media Maintenance** in the admin panel.
@@ -104,12 +104,13 @@ The bundled extension at [`extensions/blombooru-importer`](extensions/blombooru-
 - Import Pixiv artwork and bulk-import bookmark pages, including conversion of Pixiv ugoira animations to GIF.
 - Import individual Sankaku posts or posts from a list page.
 - Read tags from E-Hentai / ExHentai gallery pages, stripping their namespace prefixes.
+- Use **Copy tags** on supported pages or in the image upload dialog to paste tags into a manual upload when sending fails.
 
 To install in Chrome or a compatible Chromium browser, enable **Developer mode** on the extensions page, choose **Load unpacked**, and select `extensions/blombooru-importer`. Open the extension popup, enter your Blombooru base URL and an API key from **Admin → API keys**, then save. See the [extension README](extensions/blombooru-importer/README.md) for site-specific controls.
 
 ### Tags, Media, and Upload Fixes
 
-- **Tag equivalents:** In the admin tag-management panel, choose a canonical tag, edit its equivalent names, and merge duplicate tags into it. Searches match equivalent spellings, uploads resolve aliases to canonical names, and a tag-resolution API supports the importer.
+- **Tag equivalents:** In the admin tag-management panel, open a tag from the search results and choose **Tag equivalents** to edit its alternate names. If an alternate name is already a tag, saving merges it into the canonical tag. Searches match equivalent spellings, uploads resolve aliases to canonical names, and a tag-resolution API supports the importer.
 - **Artist search:** Handle both artist-category tags and names stored with an `artist:` prefix.
 - **Automatic animation tags:** Upload and booru-import paths add `animated` and `video` to videos, or `animated` and `animated_gif` to GIFs.
 - **Thumbnail regeneration:** Regenerate library thumbnails from the admin panel. Video thumbnails use a midpoint frame with a first-frame fallback.

@@ -90,6 +90,25 @@ async def record_canvas(
         logger.info(f"Recorded canvas history entry {entry.id} with {entry.item_count} item(s)")
     return serialize(entry)
 
+@router.post("/reset-counts")
+async def reset_canvas_open_counts(
+    current_user: User = Depends(require_admin_mode),
+    db: Session = Depends(get_db)
+):
+    """Set every media item's canvas_open_count to zero. History entries are kept."""
+    reset = (
+        db.query(Media)
+        .filter(Media.canvas_open_count != 0)
+        .update({Media.canvas_open_count: 0}, synchronize_session=False)
+    )
+    db.commit()
+
+    if reset:
+        invalidate_media_cache(rebuild_similarity=False)
+
+    logger.info(f"Reset canvas open counts on {reset} media item(s)")
+    return {"reset": reset}
+
 @router.get("")
 @router.get("/")
 async def list_canvas_history(

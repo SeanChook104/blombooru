@@ -96,6 +96,32 @@ class MediaViewerBase {
             dateRowHtml = `<div class="info-row"><span class="flex-shrink-0">${window.i18n.t('media.info.custom_date')}</span><strong class="text-right">${dateFormatted}</strong></div>`;
         }
 
+        const canvasOpens = media.canvas_open_count ?? 0;
+        let canvasOpensRowHtml = '';
+        if (isAdmin) {
+            canvasOpensRowHtml = `
+                <div class="info-row flex-col">
+                    <div id="edit-canvas-opens-toggle" class="flex justify-between items-center w-full cursor-pointer hover:text-primary transition-colors group select-none">
+                        <span class="flex items-center gap-1.5 flex-shrink-0">
+                            ${window.i18n.t('media.info.canvas_opens')}
+                            ${getChevronHtml('edit-canvas-opens-chevron')}
+                        </span>
+                        <strong class="text-right">${canvasOpens}</strong>
+                    </div>
+                    <div id="edit-canvas-opens-content" style="display: none;" class="w-full mt-2">
+                        <input type="number" id="canvas-opens-input" min="0" max="2147483647" step="1"
+                            aria-label="${escapeAttr(window.i18n.t('media.info.canvas_opens'))}"
+                            class="w-full bg px-2 py-1 border text-xs focus:outline-none hover:border-primary transition-colors focus:border-primary">
+                        <button id="save-canvas-opens-btn" class="btn-primary w-full px-3 py-1 mt-2 cursor-pointer" style="display: none;">
+                            ${window.i18n.t('media.info.save_canvas_opens')}
+                        </button>
+                    </div>
+                </div>
+            `;
+        } else if (!isShared) {
+            canvasOpensRowHtml = `<div class="info-row"><span class="flex-shrink-0">${window.i18n.t('media.info.canvas_opens')}</span><strong class="text-right">${canvasOpens}</strong></div>`;
+        }
+
         let infoHTML = `
             <div class="info-row"><span class="flex-shrink-0">${window.i18n.t('media.info.filename')}</span><strong class="truncate ml-4 text-right min-w-0" title="${escapeHtml(media.filename)}">${escapeHtml(media.filename)}</strong></div>
             <div class="info-row"><span class="flex-shrink-0">${window.i18n.t('media.info.type')}</span><strong class="text-right">${media.file_type}</strong></div>
@@ -105,7 +131,7 @@ class MediaViewerBase {
             ${dateRowHtml}
             <div class="info-row"><span class="flex-shrink-0">${window.i18n.t('media.info.uploaded')}</span><strong class="text-right">${new Date(media.uploaded_at).toLocaleDateString()}</strong></div>
             ${media.duration ? `<div class="info-row"><span class="flex-shrink-0">${window.i18n.t('media.info.duration')}</span><strong class="text-right">${this.formatDuration(media.duration)}</strong></div>` : ''}
-            ${!isShared ? `<div class="info-row"><span class="flex-shrink-0">${window.i18n.t('media.info.canvas_opens')}</span><strong class="text-right">${media.canvas_open_count ?? 0}</strong></div>` : ''}
+            ${canvasOpensRowHtml}
         `;
 
         if (isAdmin) {

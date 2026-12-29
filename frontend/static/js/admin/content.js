@@ -461,6 +461,32 @@ class AdminContent {
         modal.show();
     }
 
+    resetCanvasOpens() {
+        const modal = new ModalHelper({
+            id: 'reset-canvas-opens-modal',
+            type: 'danger',
+            title: window.i18n.t('modal.reset_canvas_opens.title'),
+            message: window.i18n.t('modal.reset_canvas_opens.message'),
+            confirmText: window.i18n.t('modal.reset_canvas_opens.confirm'),
+            cancelText: window.i18n.t('common.cancel'),
+            confirmId: 'reset-canvas-opens-confirm-yes',
+            cancelId: 'reset-canvas-opens-confirm-no',
+            onConfirm: async () => {
+                try {
+                    const result = await app.apiCall('/api/canvas-history/reset-counts', { method: 'POST' });
+                    app.showNotification(
+                        window.i18n.t('admin.media_management.maintenance.canvas_opens.done', { count: result.reset }),
+                        'success'
+                    );
+                } catch (error) {
+                    app.showNotification(error.message, 'error');
+                }
+            }
+        });
+
+        modal.show();
+    }
+
     async relinkMedia() {
         if (window.maintenanceJobRunner) {
             await window.maintenanceJobRunner.start('relink_media');

@@ -169,6 +169,7 @@ class MediaViewer extends MediaViewerBase {
         this.setupEditTagsToggle();
         this.setupSuggestedTags();
         this.setupEditDateToggle();
+        this.setupEditCanvasOpensToggle();
         this.setupEditSourceToggle();
 
         // Set description input value and tabs
@@ -366,6 +367,40 @@ class MediaViewer extends MediaViewerBase {
                 await this.saveCustomDate();
             };
         }
+    }
+
+    setupEditCanvasOpensToggle() {
+        const toggle = this.el('edit-canvas-opens-toggle');
+        const content = this.el('edit-canvas-opens-content');
+        const input = this.el('canvas-opens-input');
+        const saveBtn = this.el('save-canvas-opens-btn');
+
+        if (!toggle || !content || !input || !saveBtn) return;
+
+        toggle.onclick = () => {
+            const isHidden = content.style.display === 'none';
+            content.style.display = isHidden ? 'block' : 'none';
+
+            const chevron = toggle.querySelector('#edit-canvas-opens-chevron');
+            if (chevron) {
+                chevron.style.transform = isHidden ? 'rotate(180deg)' : 'rotate(0deg)';
+            }
+        };
+
+        input.value = this.currentMedia.canvas_open_count ?? 0;
+        this.initialCanvasOpensValue = input.value;
+        window.setUnsavedChanges?.('media-canvas-opens', () => this.hasUnsavedCanvasOpensChanges());
+
+        input.oninput = () => this.updateSaveCanvasOpensButtonVisibility();
+        input.onkeydown = async (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                if (this.hasUnsavedCanvasOpensChanges()) {
+                    await this.saveCanvasOpens();
+                }
+            }
+        };
+        saveBtn.onclick = () => this.saveCanvasOpens();
     }
 
     setupEditSourceToggle() {
@@ -606,6 +641,41 @@ class MediaViewer extends MediaViewerBase {
         }
     }
 
+    async saveCanvasOpens() {
+        const input = this.el('canvas-opens-input');
+        if (!input) return;
+        if (input.value === '' || !input.checkValidity()) {
+            app.showNotification(window.i18n.t('notifications.media.invalid_canvas_opens'), 'error');
+            return;
+        }
+
+        try {
+            await app.apiCall(`/api/media/${this.mediaId}`, {
+                method: 'PATCH',
+                body: JSON.stringify({ canvas_open_count: Number(input.value) })
+            });
+            this.initialCanvasOpensValue = input.value;
+            this.updateSaveCanvasOpensButtonVisibility();
+            app.showNotification(window.i18n.t('notifications.media.canvas_opens_updated'), 'success');
+            location.reload();
+        } catch (e) {
+            app.showNotification(e.message, 'error', window.i18n.t('notifications.media.error_updating_canvas_opens'));
+        }
+    }
+
+    hasUnsavedCanvasOpensChanges() {
+        const input = this.el('canvas-opens-input');
+        // Unparseable text also reads as an empty value, so it counts as a change.
+        return Boolean(input) && input.value !== this.initialCanvasOpensValue;
+    }
+
+    updateSaveCanvasOpensButtonVisibility() {
+        const saveBtn = this.el('save-canvas-opens-btn');
+        if (!saveBtn) return;
+
+        saveBtn.style.display = this.hasUnsavedCanvasOpensChanges() ? 'block' : 'none';
+    }
+
     hasUnsavedCustomDateChanges() {
         const input = this.el('custom-date-input');
         if (!input || !this.currentMedia) return false;
@@ -692,7 +762,7 @@ class MediaViewer extends MediaViewerBase {
 
     // Cleanup method
     destroy() {
-        ['media-tags', 'media-description', 'media-custom-date', 'media-source'].forEach(k => window.clearUnsavedChanges?.(k));
+        ['media-tags', 'media-description', 'media-custom-date', 'media-canvas-opens', 'media-source'].forEach(k => window.clearUnsavedChanges?.(k));
         if (this._suggestedTagsRetryTimeout) {
             clearTimeout(this._suggestedTagsRetryTimeout);
             this._suggestedTagsRetryTimeout = null;

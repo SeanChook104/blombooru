@@ -286,6 +286,11 @@ async def update_media(
             media.custom_date = parsed
         if old_custom_date != media.custom_date:
             custom_date_changed = True
+
+    canvas_open_count_changed = False
+    if updates.canvas_open_count is not None:
+        canvas_open_count_changed = media.canvas_open_count != updates.canvas_open_count
+        media.canvas_open_count = updates.canvas_open_count
     
     affected_tag_ids = []
     implied_by_tag_id_update: Optional[dict[int, list[list[str]]]] = None
@@ -358,7 +363,7 @@ async def update_media(
         if media.parent_id:
             invalidate_media_item_cache(media.parent_id)
 
-        if custom_date_changed:
+        if custom_date_changed or canvas_open_count_changed:
             invalidate_media_cache()
     else:
         invalidate_media_cache()

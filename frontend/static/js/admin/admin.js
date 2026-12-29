@@ -180,6 +180,12 @@ class AdminPanel {
             transcodeMediaBtn.addEventListener('click', () => this.content.transcodeMedia());
         }
 
+        // Reset canvas open counts button
+        const resetCanvasOpensBtn = document.getElementById('reset-canvas-opens-btn');
+        if (resetCanvasOpensBtn) {
+            resetCanvasOpensBtn.addEventListener('click', () => this.content.resetCanvasOpens());
+        }
+
         // Add tags form
         const addTagsForm = document.getElementById('add-tags-form');
         if (addTagsForm) {

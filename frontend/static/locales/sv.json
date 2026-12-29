@@ -182,6 +182,12 @@
             "upload_media": "Ladda upp media",
             "maintenance": {
                 "title": "Medieunderhåll",
+                "canvas_opens": {
+                    "title": "Antal ?ppningar i Canvas",
+                    "hint": "Nollst?ll antalet ?ppningar i Canvas f?r alla objekt. Canvas-historiken beh?lls.",
+                    "button": "Nollst?ll alla r?knare",
+                    "done": "Nollst?llde r?knaren f?r {count} objekt."
+                },
                 "thumbnails": {
                     "title": "Miniatyrbildshantering",
                     "hint": "Använd dessa åtgärder för att reparera trasiga eller saknade miniatyrbilder. Att återskapa alla miniatyrbilder kan ta en stund för stora bibliotek.",
@@ -1002,6 +1008,7 @@
             "uploaded": "Uppladdad",
             "duration": "Varaktighet",
             "canvas_opens": "Öppningar i Canvas",
+            "save_canvas_opens": "Spara antal",
             "source": "Källa",
             "description_placeholder": "Lägg till en personlig anteckning eller bildtext...",
             "save_description": "Spara beskrivning"
@@ -1182,6 +1189,11 @@
             "message": "Är du säker på att du vill återkalla denna API-nyckel? Denna åtgärd kan inte ångras och alla applikationer som använder den förlorar åtkomst omedelbart.",
             "title": "Återkalla API-nyckel"
         },
+        "reset_canvas_opens": {
+            "confirm": "Ja, nollst?ll",
+            "message": "Detta nollst?ller antalet ?ppningar i Canvas f?r alla objekt. ?tg?rden kan inte ?ngras.",
+            "title": "Nollst?ll antal ?ppningar i Canvas"
+        },
         "regenerate_thumbnails": {
             "confirm": "Ja, återskapa",
             "message": "Detta kommer att radera ALLA befintliga miniatyrbilder och återskapa dem från grunden. Det kan ta en stund för stora bildbibliotek.",
@@ -1352,6 +1364,9 @@
             "source_updated": "Källa uppdaterad",
             "date_updated": "Datum uppdaterades",
             "error_updating_date": "Kunde inte uppdatera datum",
+            "canvas_opens_updated": "Antalet ?ppningar uppdaterades",
+            "error_updating_canvas_opens": "Kunde inte uppdatera antalet ?ppningar",
+            "invalid_canvas_opens": "Ange ett heltal fr?n 0 till 2147483647",
             "description_updated": "Beskrivning uppdaterad",
             "error_updating_description": "Fel vid uppdatering av beskrivning",
             "rating_updated": "Betyg uppdaterat",

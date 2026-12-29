@@ -82,7 +82,7 @@ Select media in the gallery or an album and choose **Open in Canvas** to arrange
 - Use **Auto Fill** to rearrange media by shape for more even sizes and less empty space. Use the **Layers** sidebar to change stacking order.
 - Scrub and pause GIFs; scrub, mute, and set A/B playback loops for videos.
 - Open the **Canvas** navigation link to browse recent media sets with thumbnails and reopen them. Reopening the same set updates its history entry instead of creating a duplicate. History recording requires an admin session.
-- See how often each item has been opened in Canvas on its media page, and sort by it with **Canvas Opens** in the sort menu or `order:canvas_opens` in search. Each open from the gallery, an album, or Canvas History counts once per item; page reloads and back/forward navigation do not. Counting requires an admin session, and clearing Canvas History does not reset the counts.
+- See how often each item has been opened in Canvas on its media page, and sort by it with **Canvas Opens** in the sort menu or `order:canvas_opens` in search. Each open from the gallery, an album, or Canvas History counts once per item; page reloads and back/forward navigation do not. Counting requires an admin session, and clearing Canvas History does not reset the counts. Admins can set an item's count by hand from its media page, or reset every count under **Media Maintenance** in the admin panel.
 
 Canvas transformations affect the workspace view, not the original media files. **History stores the selected media IDs, not a saved layout:** positions, crops, layer order, and playback settings are not restored when reopening a set.
 

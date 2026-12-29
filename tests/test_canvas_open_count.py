@@ -1,10 +1,14 @@
 import unittest
 from unittest.mock import patch
 
+from pydantic import ValidationError
+
 from backend.app.models import CanvasHistory, FileTypeEnum, Media, RatingEnum
 from backend.app.routes.canvas_history import (clear_canvas_history,
-                                               record_canvas)
-from backend.app.schemas import CanvasHistoryCreate
+                                               record_canvas,
+                                               reset_canvas_open_counts)
+from backend.app.routes.media.crud import update_media
+from backend.app.schemas import CanvasHistoryCreate, MediaUpdate
 from backend.app.utils.media_sort import apply_media_sort
 from backend.app.utils.search_parser import (apply_search_criteria,
                                              parse_search_query)
@@ -67,6 +71,52 @@ class CanvasOpenCountTests(AsyncBackupTestBase):
         await self.open_canvas(1)
         await clear_canvas_history(current_user=None, db=self.db)
         self.assertEqual(self.counts(), [1, 0, 0])
+
+    async def patch_media(self, media_id, **updates):
+        with patch("backend.app.routes.media.crud.invalidate_media_cache") as invalidate, \
+                patch("backend.app.routes.media.crud.invalidate_media_item_cache"), \
+                patch("backend.app.routes.media.crud.invalidate_tag_cache"):
+            await update_media(
+                media_id=media_id, updates=MediaUpdate(**updates), current_user=None, db=self.db
+            )
+        return invalidate
+
+    async def test_count_can_be_set_manually(self):
+        await self.open_canvas(1, 2)
+        invalidate = await self.patch_media(1, canvas_open_count=40)
+        invalidate.assert_called_once()
+        await self.patch_media(2, canvas_open_count=0)
+        self.assertEqual(self.counts(), [40, 0, 0])
+
+        await self.open_canvas(1)
+        self.assertEqual(self.counts(), [41, 0, 0])
+
+    async def test_other_edits_leave_count_alone(self):
+        await self.open_canvas(1)
+        await self.patch_media(1, source="https://example.com")
+        await self.patch_media(1, canvas_open_count=None)
+        self.assertEqual(self.counts(), [1, 0, 0])
+
+    async def test_setting_count_and_parent_together_refreshes_lists(self):
+        invalidate = await self.patch_media(1, canvas_open_count=5, parent_id=2)
+        invalidate.assert_called_once()
+
+    def test_out_of_range_counts_are_rejected(self):
+        for value in (-1, 1.5, 2147483648):
+            with self.subTest(value=value), self.assertRaises(ValidationError):
+                MediaUpdate(canvas_open_count=value)
+
+    async def test_reset_zeroes_all_counts_and_keeps_history(self):
+        await self.open_canvas(1, 2)
+        await self.open_canvas(2)
+        self.invalidate.reset_mock()
+
+        result = await reset_canvas_open_counts(current_user=None, db=self.db)
+
+        self.assertEqual(result, {"reset": 2})
+        self.assertEqual(self.counts(), [0, 0, 0])
+        self.assertEqual(self.db.query(CanvasHistory).count(), 2)
+        self.invalidate.assert_called_once()
 
     async def test_sorting_by_canvas_opens(self):
         await self.open_canvas(1, 2)

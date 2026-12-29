@@ -182,6 +182,12 @@
             "upload_media": "Upload Media",
             "maintenance": {
                 "title": "Media Maintenance",
+                "canvas_opens": {
+                    "title": "Canvas Open Counts",
+                    "hint": "Set the Canvas open count of every item back to zero. Canvas History is kept.",
+                    "button": "Reset All Counts",
+                    "done": "Reset the count on {count} item(s)."
+                },
                 "thumbnails": {
                     "title": "Thumbnail Management",
                     "hint": "Use these actions to repair broken or missing thumbnails. Re-generating all thumbnails may take a while for large libraries.",
@@ -1002,6 +1008,7 @@
             "uploaded": "Uploaded",
             "duration": "Duration",
             "canvas_opens": "Canvas opens",
+            "save_canvas_opens": "Save Count",
             "source": "Source",
             "description_placeholder": "Add a personal note or caption...",
             "save_description": "Save Description"
@@ -1182,6 +1189,11 @@
             "message": "Are you sure you want to revoke this API Key? This action cannot be undone and any applications using it will lose access immediately.",
             "title": "Revoke API Key"
         },
+        "reset_canvas_opens": {
+            "confirm": "Yes, Reset",
+            "message": "This will set the Canvas open count of every item to zero. This action cannot be undone.",
+            "title": "Reset Canvas Open Counts"
+        },
         "regenerate_thumbnails": {
             "confirm": "Yes, Re-generate",
             "message": "This will delete ALL existing thumbnails and regenerate them from scratch. This may take a while for large libraries.",
@@ -1352,6 +1364,9 @@
             "source_updated": "Source updated successfully",
             "date_updated": "Date updated successfully",
             "error_updating_date": "Failed to update date",
+            "canvas_opens_updated": "Canvas opens updated successfully",
+            "error_updating_canvas_opens": "Failed to update canvas opens",
+            "invalid_canvas_opens": "Enter a whole number from 0 to 2147483647",
             "description_updated": "Description updated successfully",
             "error_updating_description": "Error updating description",
             "rating_updated": "Rating updated successfully",

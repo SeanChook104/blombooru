@@ -78,6 +78,7 @@ class MediaUpdate(BaseModel):
     description_enlarged: Optional[bool] = None
     parent_id: Optional[int] = None
     custom_date: Optional[Union[datetime, str]] = None
+    canvas_open_count: Optional[int] = Field(default=None, ge=0, le=2147483647)
 
 class MediaResponse(MediaBase):
     id: int
